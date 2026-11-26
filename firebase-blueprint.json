@@ -1,0 +1,93 @@
+{
+  "entities": {
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Conversación jurídica académica del usuario",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID del usuario propietario" },
+        "title": { "type": "string", "description": "Título del hilo jurídico" },
+        "fuero": { "type": "string", "description": "Materia o fuero jurídico" },
+        "mode": {
+          "type": "string",
+          "enum": ["SEARCH_GROUNDING", "HIGH_THINKING"],
+          "description": "Modo de razonamiento del asistente"
+        },
+        "lastPreview": { "type": "string", "description": "Último extracto del intercambio" },
+        "messageCount": { "type": "integer", "description": "Cantidad de mensajes en el hilo" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp de servidor al crear" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Timestamp de servidor al actualizar" }
+      },
+      "required": ["userId", "title", "fuero", "mode", "lastPreview", "messageCount", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Mensaje dentro de una conversación jurídica",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID del propietario" },
+        "conversationId": { "type": "string", "description": "ID de la conversación padre" },
+        "role": { "type": "string", "enum": ["USER", "ASSISTANT"], "description": "Rol emisor" },
+        "text": { "type": "string", "description": "Contenido del mensaje" },
+        "thinkingSummary": { "type": "string", "description": "Resumen opcional de razonamiento" },
+        "modelUsed": { "type": "string", "description": "Modelo Gemini utilizado" },
+        "citations": { "type": "array", "description": "Lista acotada de fuentes y citas" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "conversationId", "role", "text", "modelUsed", "citations", "createdAt", "updatedAt"]
+    },
+    "SavedCitation": {
+      "title": "SavedCitation",
+      "description": "Cita normativa o jurisprudencial guardada por el usuario",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "fuero": { "type": "string" },
+        "sourceName": { "type": "string" },
+        "sourceUrl": { "type": "string" },
+        "excerpt": { "type": "string" },
+        "academicNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "fuero", "sourceName", "sourceUrl", "excerpt", "academicNote", "createdAt", "updatedAt"]
+    },
+    "CustomDocumentRecord": {
+      "title": "CustomDocumentRecord",
+      "description": "Registro sincronizado de documento jurídico indexado localmente",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "fuero": { "type": "string" },
+        "sourceType": { "type": "string", "enum": ["IMPORTADO", "TEXTO", "ESTRUCTURA"] },
+        "chunkCount": { "type": "integer" },
+        "charCount": { "type": "integer" },
+        "summary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "fuero", "sourceType", "chunkCount", "charCount", "summary", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Hilos de consulta jurídica del usuario"
+    },
+    "/users/{userId}/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Mensajes de cada conversación jurídica"
+    },
+    "/users/{userId}/savedCitations/{citationId}": {
+      "schema": { "$ref": "#/entities/SavedCitation" },
+      "description": "Artículos y citas guardadas en la biblioteca personal"
+    },
+    "/users/{userId}/customDocuments/{documentId}": {
+      "schema": { "$ref": "#/entities/CustomDocumentRecord" },
+      "description": "Metadatos de documentos jurídicos indexados en el motor vectorial"
+    }
+  }
+}

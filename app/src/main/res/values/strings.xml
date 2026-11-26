@@ -1,0 +1,55 @@
+<resources>
+    <string name="app_name">LexIAPY Chat</string>
+    <string name="app_subtitle">Asistencia Jurídica Académica · Paraguay</string>
+    <string name="auth_headline">Derecho Paraguayo con rigor verificable</string>
+    <string name="auth_description">Consulta códigos nacionales, jurisprudencia de la CSJ y tus propios documentos con búsqueda vectorial híbrida e inteligencia artificial.</string>
+    <string name="auth_google_button">Ingresar con Google</string>
+    <string name="auth_loading">Verificando sesión académica…</string>
+    <string name="auth_error_cancelled">Inicio de sesión cancelado. Selecciona una cuenta de Google para continuar.</string>
+
+    <string name="nav_chat">Chat IA</string>
+    <string name="nav_lexiapy">LexIAPY</string>
+    <string name="nav_vector">Buscador</string>
+    <string name="nav_sources">Portales</string>
+
+    <string name="lexiapy_chat_title">LexIAPY · Consulta Directa</string>
+    <string name="lexiapy_chat_subtitle">Asistente Gemini de Derecho Paraguayo</string>
+    <string name="lexiapy_input_hint">Escribe tu consulta sobre leyes o códigos del Paraguay…</string>
+    <string name="lexiapy_empty_title">Consultorio Jurídico LexIAPY</string>
+    <string name="lexiapy_loading_label">Analizando legislación paraguaya con Gemini…</string>
+    <string name="lexiapy_clear_chat">Limpiar</string>
+    <string name="lexiapy_retry">Reintentar</string>
+    <string name="lexiapy_copy_response">Copiar respuesta</string>
+
+    <string name="toggle_theme_to_dark">Cambiar a modo oscuro</string>
+    <string name="toggle_theme_to_light">Cambiar a modo claro</string>
+    <string name="sign_out">Cerrar sesión</string>
+
+    <string name="mode_search_grounding">Fuentes Web CSJ/BACN</string>
+    <string name="mode_high_thinking">Pensamiento Profundo</string>
+    <string name="mode_structured_legal">Dictamen Estructurado</string>
+    <string name="chat_input_hint">Consulta un artículo, ley o criterio jurídico paraguayo…</string>
+    <string name="chat_send">Enviar</string>
+    <string name="chat_listen_tts">Escuchar respuesta</string>
+    <string name="chat_stop_tts">Detener audio</string>
+    <string name="chat_save_citation">Guardar cita</string>
+    <string name="chat_new_thread">Nueva consulta</string>
+
+    <string name="chat_menu_open">Abrir menú de navegación</string>
+    <string name="chat_temp_toggle">Chat temporal</string>
+    <string name="chat_attach_button">Adjuntar archivo o imagen</string>
+    <string name="chat_attach_device">Desde el dispositivo</string>
+    <string name="chat_attach_storage">Desde el almacenamiento</string>
+    <string name="chat_analyze_button">Modo de análisis</string>
+    <string name="chat_analyze_web">Búsqueda web</string>
+    <string name="chat_analyze_explain">Explicar</string>
+    <string name="chat_analyze_deep">Investigación profunda</string>
+    <string name="chat_more_options">Más opciones</string>
+    <string name="chat_mic_button">Dictar consulta por voz</string>
+
+    <string name="vector_search_hint">Buscar por artículo, ley o concepto jurídico…</string>
+    <string name="vector_import_doc">Importar documento</string>
+    <string name="vector_paste_doc">Pegar texto o estructura</string>
+
+    <string name="sources_header">Portales Jurídicos Oficiales del Paraguay</string>
+</resources>

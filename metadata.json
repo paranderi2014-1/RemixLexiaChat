@@ -1,0 +1,8 @@
+{
+  "name": "Remix LexIAPY Chat",
+  "description": "Asistente jurídico académico con IA para la legislación y jurisprudencia del Paraguay.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,168 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidConversation(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.fuero is string && data.fuero.size() >= 1 && data.fuero.size() <= 60 &&
+             data.mode in ['SEARCH_GROUNDING', 'HIGH_THINKING'] &&
+             data.lastPreview is string && data.lastPreview.size() <= 300 &&
+             data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 10000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChatMessage(data, userId, conversationId) {
+      return data.userId is string && data.userId == userId &&
+             data.conversationId is string && data.conversationId == conversationId &&
+             data.role in ['USER', 'ASSISTANT'] &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 20000 &&
+             (!('thinkingSummary' in data) || (data.thinkingSummary is string && data.thinkingSummary.size() <= 8000)) &&
+             data.modelUsed is string && data.modelUsed.size() >= 1 && data.modelUsed.size() <= 80 &&
+             data.citations is list && data.citations.size() <= 15 &&
+             (data.citations.size() == 0 || data.citations[0] is string) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSavedCitation(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 180 &&
+             data.fuero is string && data.fuero.size() >= 1 && data.fuero.size() <= 60 &&
+             data.sourceName is string && data.sourceName.size() >= 1 && data.sourceName.size() <= 120 &&
+             data.sourceUrl is string && data.sourceUrl.size() <= 500 &&
+             data.excerpt is string && data.excerpt.size() >= 1 && data.excerpt.size() <= 4000 &&
+             data.academicNote is string && data.academicNote.size() <= 2000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCustomDocument(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 180 &&
+             data.fuero is string && data.fuero.size() >= 1 && data.fuero.size() <= 60 &&
+             data.sourceType in ['IMPORTADO', 'TEXTO', 'ESTRUCTURA'] &&
+             data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 500 &&
+             data.charCount is int && data.charCount >= 1 && data.charCount <= 2000000 &&
+             data.summary is string && data.summary.size() <= 1000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow read, write: if false;
+
+      match /conversations/{conversationId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(conversationId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(conversationId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'fuero', 'mode', 'lastPreview', 'messageCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'fuero', 'mode', 'lastPreview', 'messageCount', 'createdAt', 'updatedAt']) &&
+                         isValidConversation(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(conversationId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidConversation(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'fuero', 'mode', 'lastPreview', 'messageCount', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(conversationId);
+
+        match /messages/{messageId} {
+          allow list: if isOwner(userId) && isValidId(conversationId);
+          allow get: if isOwner(userId) && isValidId(conversationId) && isValidId(messageId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(conversationId) &&
+                           isValidId(messageId) &&
+                           exists(/databases/$(database)/documents/users/$(userId)/conversations/$(conversationId)) &&
+                           incoming().keys().hasAll(['userId', 'conversationId', 'role', 'text', 'modelUsed', 'citations', 'createdAt', 'updatedAt']) &&
+                           incoming().keys().hasOnly(['userId', 'conversationId', 'role', 'text', 'thinkingSummary', 'modelUsed', 'citations', 'createdAt', 'updatedAt']) &&
+                           isValidChatMessage(incoming(), userId, conversationId);
+
+          allow update: if isOwner(userId) &&
+                           isValidId(conversationId) &&
+                           isValidId(messageId) &&
+                           incoming().userId == existing().userId &&
+                           incoming().conversationId == existing().conversationId &&
+                           incoming().role == existing().role &&
+                           incoming().createdAt == existing().createdAt &&
+                           isValidChatMessage(incoming(), userId, conversationId) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['text', 'thinkingSummary', 'modelUsed', 'citations', 'updatedAt']);
+
+          allow delete: if isOwner(userId) && isValidId(conversationId) && isValidId(messageId);
+        }
+      }
+
+      match /savedCitations/{citationId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(citationId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(citationId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'fuero', 'sourceName', 'sourceUrl', 'excerpt', 'academicNote', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'fuero', 'sourceName', 'sourceUrl', 'excerpt', 'academicNote', 'createdAt', 'updatedAt']) &&
+                         isValidSavedCitation(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(citationId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidSavedCitation(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'fuero', 'sourceName', 'sourceUrl', 'excerpt', 'academicNote', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(citationId);
+      }
+
+      match /customDocuments/{documentId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(documentId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(documentId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'fuero', 'sourceType', 'chunkCount', 'charCount', 'summary', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'fuero', 'sourceType', 'chunkCount', 'charCount', 'summary', 'createdAt', 'updatedAt']) &&
+                         isValidCustomDocument(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(documentId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidCustomDocument(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'fuero', 'sourceType', 'chunkCount', 'charCount', 'summary', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(documentId);
+      }
+    }
+  }
+}
