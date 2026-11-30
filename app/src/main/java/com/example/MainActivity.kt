@@ -106,6 +106,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.config.AppConfig
 import com.example.data.ai.LegalAiService
 import com.example.data.ai.LegalTtsPlayer
 import com.example.data.local.LegalVectorDatabase
@@ -113,7 +114,6 @@ import com.example.data.local.LegalVectorRepository
 import com.example.data.preferences.ThemePreferences
 import com.example.data.remote.ConversationRecord
 import com.example.data.remote.LegalFirestoreRepository
-import com.example.data.remote.LexiaBackendClient
 import com.example.data.remote.authStateFlow
 import com.example.data.remote.configureAppCheck
 import com.example.data.remote.signOutUser
@@ -227,13 +227,13 @@ private fun LexiaAuthenticatedShell(
     val extra = MaterialTheme.lexiaColors
 
     val themePrefs = remember(context) { ThemePreferences(context.applicationContext) }
-    val fastApiBaseUrl by themePrefs.observeFastApiBaseUrl(BuildConfig.FASTAPI_BASE_URL)
-        .collectAsStateWithLifecycle(initialValue = BuildConfig.FASTAPI_BASE_URL)
+    val fastApiBaseUrl by themePrefs.observeFastApiBaseUrl(AppConfig.fastApiBaseUrl)
+        .collectAsStateWithLifecycle(initialValue = AppConfig.fastApiBaseUrl)
     val backendClient = remember(currentUserId) {
-        LexiaBackendClient(initialBaseUrl = fastApiBaseUrl)
+        AppConfig.createLexiaBackendClient(initialOverrideUrl = fastApiBaseUrl)
     }
     LaunchedEffect(fastApiBaseUrl) {
-        backendClient.setBaseUrl(fastApiBaseUrl)
+        backendClient.setBaseUrl(AppConfig.resolveFastApiBaseUrl(fastApiBaseUrl))
     }
 
     val viewModel: LexiaViewModel = viewModel(

@@ -2,6 +2,7 @@ package com.example.data.remote
 
 import android.graphics.Bitmap
 import android.util.Base64
+import com.example.config.AppConfig
 import com.example.data.ai.GeneratedAudioPayload
 import com.example.data.local.LegalChunkEntity
 import com.example.data.local.VectorSearchMatch
@@ -22,7 +23,6 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.tasks.await
 import okhttp3.Call
 import okhttp3.Callback
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -33,7 +33,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.net.SocketTimeoutException
-import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -81,11 +80,13 @@ data class BackendChatStreamEvent(
 )
 
 class LexiaBackendClient(
-    initialBaseUrl: String = "",
+    initialBaseUrl: String = AppConfig.fastApiBaseUrl,
     private val httpClient: OkHttpClient = defaultOkHttpClient(),
     private val tokenProvider: suspend (forceRefresh: Boolean) -> String? = defaultFirebaseTokenProvider()
 ) {
-    private val _baseUrlFlow = MutableStateFlow(initialBaseUrl.trim().trimEnd('/'))
+    private val _baseUrlFlow = MutableStateFlow(
+        AppConfig.validateFastApiBaseUrl(initialBaseUrl).getOrDefault("")
+    )
     val baseUrlFlow: StateFlow<String> = _baseUrlFlow.asStateFlow()
 
     fun isConfigured(): Boolean = _baseUrlFlow.value.isNotBlank()
@@ -641,34 +642,11 @@ class LexiaBackendClient(
 
     companion object {
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
-        private val LOCAL_DEV_HOSTS = setOf("10.0.2.2", "localhost", "127.0.0.1")
 
-        fun normalizeAndValidateBaseUrl(rawUrl: String): Result<String> {
-            val trimmed = rawUrl.trim().trimEnd('/')
-            if (trimmed.isEmpty()) return Result.success("")
+        fun normalizeAndValidateBaseUrl(rawUrl: String): Result<String> =
+            AppConfig.validateFastApiBaseUrl(rawUrl)
 
-            val parsed = trimmed.toHttpUrlOrNull()
-                ?: return Result.failure(IllegalArgumentException("Ingresa una URL válida (ej. https://api.lexiapy.com)."))
-
-            val host = parsed.host.lowercase()
-            if (parsed.scheme.equals("http", ignoreCase = true) && host !in LOCAL_DEV_HOSTS) {
-                return Result.failure(
-                    IllegalArgumentException("Por confidencialidad jurídica, usa HTTPS (HTTP solo se permite para desarrollo local 10.0.2.2/localhost).")
-                )
-            }
-            if (!parsed.scheme.equals("https", ignoreCase = true) && !parsed.scheme.equals("http", ignoreCase = true)) {
-                return Result.failure(IllegalArgumentException("Esquema no soportado: usa https://"))
-            }
-
-            val normalized = trimmed.trimEnd('/')
-            return Result.success(normalized)
-        }
-
-        fun defaultOkHttpClient(): OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(60, TimeUnit.SECONDS)
-            .writeTimeout(30, TimeUnit.SECONDS)
-            .build()
+        fun defaultOkHttpClient(): OkHttpClient = AppConfig.createOkHttpClient()
 
         fun defaultFirebaseTokenProvider(): suspend (Boolean) -> String? = { forceRefresh ->
             runCatching {

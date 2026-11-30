@@ -3,6 +3,7 @@ package com.example
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.example.config.AppConfig
 import com.example.data.ai.LegalTtsPlayer
 import com.example.data.local.LegalVectorDatabase
 import com.example.data.local.LegalVectorRepository
@@ -99,6 +100,54 @@ class LexiaBackendAndChatViewModelTest {
         assertTrue(LexiaBackendClient.normalizeAndValidateBaseUrl("").isSuccess)
         assertTrue(LexiaBackendClient.normalizeAndValidateBaseUrl("http://insecure.example.com").isFailure)
         assertTrue(LexiaBackendClient.normalizeAndValidateBaseUrl("not_a_url").isFailure)
+    }
+
+    @Test
+    fun appConfig_validateFastApiBaseUrl_sanitizesQuotesAndEnforcesHttpsExceptLocalDev() {
+        assertEquals("", AppConfig.validateFastApiBaseUrl(null).getOrThrow())
+        assertEquals("", AppConfig.validateFastApiBaseUrl("   ").getOrThrow())
+        assertEquals(
+            "https://api.lexiapy.py",
+            AppConfig.validateFastApiBaseUrl("  \"https://api.lexiapy.py/\"  ").getOrThrow()
+        )
+        assertEquals(
+            "http://10.0.2.2:8000",
+            AppConfig.validateFastApiBaseUrl(" 'http://10.0.2.2:8000/' ").getOrThrow()
+        )
+        assertTrue(AppConfig.validateFastApiBaseUrl("http://localhost:8000").isSuccess)
+        assertTrue(AppConfig.validateFastApiBaseUrl("http://127.0.0.1:8000").isSuccess)
+        assertTrue(AppConfig.validateFastApiBaseUrl("http://api.lexiapy.py").isFailure)
+        assertTrue(AppConfig.validateFastApiBaseUrl("ftp://api.lexiapy.py").isFailure)
+        assertTrue(AppConfig.validateFastApiBaseUrl("invalid url").isFailure)
+    }
+
+    @Test
+    fun appConfig_resolveFastApiBaseUrl_andCreateNetworkClients_areSafeWhenUnconfigured() {
+        assertEquals(AppConfig.fastApiBaseUrl, AppConfig.resolveFastApiBaseUrl(null))
+        assertEquals(AppConfig.fastApiBaseUrl, AppConfig.resolveFastApiBaseUrl("   "))
+        assertEquals(AppConfig.fastApiBaseUrl, AppConfig.resolveFastApiBaseUrl("not_a_url"))
+        assertEquals(
+            "https://api.lexiapy.py",
+            AppConfig.resolveFastApiBaseUrl("https://api.lexiapy.py/")
+        )
+
+        val httpClient = AppConfig.createOkHttpClient()
+        assertEquals(15_000, httpClient.connectTimeoutMillis)
+        assertEquals(60_000, httpClient.readTimeoutMillis)
+        assertEquals(30_000, httpClient.writeTimeoutMillis)
+
+        val configuredClient = AppConfig.createLexiaBackendClient(
+            initialOverrideUrl = "\"https://legal-backend.py/\"",
+            httpClient = httpClient
+        )
+        assertTrue(configuredClient.isConfigured())
+        assertEquals("https://legal-backend.py", configuredClient.baseUrlFlow.value)
+
+        val fallbackClient = AppConfig.createLexiaBackendClient(
+            initialOverrideUrl = "http://insecure-remote.example.com",
+            httpClient = httpClient
+        )
+        assertEquals(AppConfig.fastApiBaseUrl, fallbackClient.baseUrlFlow.value)
     }
 
     @Test
