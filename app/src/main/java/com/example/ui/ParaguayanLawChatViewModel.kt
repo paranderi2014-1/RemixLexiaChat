@@ -3,18 +3,27 @@ package com.example.ui
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.google.firebase.Firebase
-import com.google.firebase.ai.Chat
-import com.google.firebase.ai.ai
-import com.google.firebase.ai.type.PublicPreviewAPI
-import com.google.firebase.ai.type.Tool
-import com.google.firebase.ai.type.content
-import com.google.firebase.ai.type.generationConfig
+import com.example.data.remote.BackendChatRequest
+import com.example.data.remote.BackendNotConfiguredException
+import com.example.data.remote.ConversationRecord
+import com.example.data.remote.LegalFirestoreRepository
+import com.example.data.remote.LegalQueryMode
+import com.example.data.remote.LexiaBackendClient
+import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
@@ -38,171 +47,382 @@ sealed interface ParaguayanLawChatUiState {
     data class Success(val messages: List<LexIapyChatMessage>) : ParaguayanLawChatUiState
     data class Error(
         val errorMessage: String,
-        val messages: List<LexIapyChatMessage>
+        val messages: List<LexIapyChatMessage>,
+        val isConfigError: Boolean = false
     ) : ParaguayanLawChatUiState
 }
 
-@OptIn(PublicPreviewAPI::class)
-class ParaguayanLawChatViewModel : ViewModel() {
+@OptIn(ExperimentalCoroutinesApi::class)
+class ParaguayanLawChatViewModel(
+    private val backendClient: LexiaBackendClient,
+    private val firestoreRepo: LegalFirestoreRepository? = null,
+    private val currentUserId: String = ""
+) : ViewModel() {
 
     private companion object {
         const val TAG = "ParaguayanLawChatVM"
-        const val MODEL_NAME = "gemini-3.8-flash"
         const val TIMEOUT_MS = 60_000L
-
-        val PARAGUAY_LAW_SYSTEM_PROMPT = """
-            Eres LexIAPY, un asistente jurídico académico especializado exclusivamente en la legislación, doctrina y jurisprudencia de la República del Paraguay.
-            Reglas de respuesta:
-            1. Responde siempre en castellano jurídico claro, preciso y estructurado (Base normativa -> Análisis jurídico -> Fuentes oficiales).
-            2. Fundamenta tus respuestas en el derecho positivo paraguayo vigente: Constitución Nacional de 1992, Código Civil (Ley 1183/85), Código Procesal Civil (Ley 1337/88), Código Penal (Ley 1160/97), Código Procesal Penal (Ley 1286/98), Código del Trabajo (Ley 213/93), Código de la Niñez y la Adolescencia (Ley 1680/01) y Acordadas de la Corte Suprema de Justicia.
-            3. Referencia portales oficiales verificables cuando corresponda: BACN (bacn.gov.py/leyes-paraguayas), Poder Judicial (pj.gov.py) y Corte Suprema de Justicia (csj.gov.py).
-            4. Nunca inventes números de leyes, artículos ni fallos; si algo requiere verificación adicional en gaceta o expediente, indícalo con claridad.
-            5. Cierra con una breve nota académica aclarando que la orientación es informativa y no sustituye patrocinio profesional.
-        """.trimIndent()
+        const val STOP_TIMEOUT_MS = 5000L
     }
 
-    private val generativeModel by lazy {
-        Firebase.ai.generativeModel(
-            modelName = MODEL_NAME,
-            tools = listOf(Tool.googleSearch()),
-            generationConfig = generationConfig {
-                temperature = 0.25f
-            },
-            systemInstruction = content { text(PARAGUAY_LAW_SYSTEM_PROMPT) }
-        )
+    private fun Throwable.unwrapFirestoreError(): Throwable {
+        val firestoreError = generateSequence(this) { it.cause }
+            .filterIsInstance<FirebaseFirestoreException>()
+            .firstOrNull()
+        if (firestoreError == null && this is CancellationException) throw this
+        return firestoreError ?: this
     }
 
-    private var chatSession: Chat? = null
-    private val messageHistory = mutableListOf<LexIapyChatMessage>()
-    private var lastSubmittedPrompt: String? = null
-    private var lastSubmittedFuero: String = "General"
+    val conversationsState: StateFlow<UiState<List<ConversationRecord>>> =
+        if (firestoreRepo != null && currentUserId.isNotBlank()) {
+            firestoreRepo.observeConversations(currentUserId)
+                .map<List<ConversationRecord>, UiState<List<ConversationRecord>>> { UiState.Success(it) }
+                .catch { error ->
+                    val root = error.unwrapFirestoreError()
+                    Log.w(TAG, "Error observing LexIAPY conversations", root)
+                    emit(UiState.Error(root.message ?: "No se pudo cargar el historial."))
+                }
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), UiState.Loading)
+        } else {
+            MutableStateFlow<UiState<List<ConversationRecord>>>(UiState.Success(emptyList())).asStateFlow()
+        }
+
+    private val _activeConversationId = MutableStateFlow<String?>(null)
+    val activeConversationId: StateFlow<String?> = _activeConversationId.asStateFlow()
 
     private val _selectedFuero = MutableStateFlow("General")
     val selectedFuero: StateFlow<String> = _selectedFuero.asStateFlow()
 
-    private val _uiState = MutableStateFlow<ParaguayanLawChatUiState>(ParaguayanLawChatUiState.Idle)
-    val uiState: StateFlow<ParaguayanLawChatUiState> = _uiState.asStateFlow()
+    private val _localMessages = MutableStateFlow<List<LexIapyChatMessage>>(emptyList())
+
+    private sealed interface ActiveTurnState {
+        data object None : ActiveTurnState
+        data object Loading : ActiveTurnState
+        data class Streaming(val partialText: String, val sources: List<String>) : ActiveTurnState
+        data class Error(val message: String, val isConfigError: Boolean) : ActiveTurnState
+    }
+
+    private val _turnState = MutableStateFlow<ActiveTurnState>(ActiveTurnState.None)
+
+    private val persistedMessagesFlow: StateFlow<List<LexIapyChatMessage>> =
+        _activeConversationId
+            .flatMapLatest { convId ->
+                if (convId.isNullOrBlank() || firestoreRepo == null || currentUserId.isBlank()) {
+                    flowOf(emptyList())
+                } else {
+                    firestoreRepo.observeMessages(currentUserId, convId)
+                        .map { list ->
+                            val fueroLabel = _selectedFuero.value
+                            list.map { rec ->
+                                LexIapyChatMessage(
+                                    id = rec.id,
+                                    isFromUser = rec.role == "USER",
+                                    text = rec.text,
+                                    fuero = fueroLabel,
+                                    sources = rec.citations,
+                                    timestampMillis = rec.createdAt?.toDate()?.time ?: System.currentTimeMillis()
+                                )
+                            }
+                        }
+                        .catch { error ->
+                            val root = error.unwrapFirestoreError()
+                            Log.w(TAG, "Error observing persisted LexIAPY messages", root)
+                            emit(emptyList())
+                        }
+                }
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
+    private val activeMessagesFlow = combine(
+        _activeConversationId,
+        persistedMessagesFlow,
+        _localMessages
+    ) { convId, persisted, local ->
+        if (!convId.isNullOrBlank() && firestoreRepo != null && currentUserId.isNotBlank()) {
+            persisted
+        } else {
+            local
+        }
+    }
+
+    val uiState: StateFlow<ParaguayanLawChatUiState> =
+        combine(activeMessagesFlow, _turnState) { messages, turn ->
+            when (turn) {
+                ActiveTurnState.Loading -> ParaguayanLawChatUiState.Loading(messages)
+                is ActiveTurnState.Streaming -> ParaguayanLawChatUiState.Streaming(
+                    messages = messages,
+                    partialText = turn.partialText,
+                    sources = turn.sources
+                )
+                is ActiveTurnState.Error -> ParaguayanLawChatUiState.Error(
+                    errorMessage = turn.message,
+                    messages = messages,
+                    isConfigError = turn.isConfigError
+                )
+                ActiveTurnState.None -> {
+                    if (messages.isEmpty()) {
+                        ParaguayanLawChatUiState.Idle
+                    } else {
+                        ParaguayanLawChatUiState.Success(messages)
+                    }
+                }
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ParaguayanLawChatUiState.Idle)
+
+    private var activeQueryJob: Job? = null
+    private var lastSubmittedPrompt: String? = null
+    private var lastSubmittedFuero: String = "General"
+    private var lastSubmittedConversationId: String? = null
+    private var lastUserTurnPersisted: Boolean = false
 
     fun selectFuero(fuero: String) {
         _selectedFuero.value = fuero
+        val convId = _activeConversationId.value ?: return
+        if (firestoreRepo != null && currentUserId.isNotBlank()) {
+            viewModelScope.launch {
+                firestoreRepo.updateConversationMode(convId, LegalQueryMode.SEARCH_GROUNDING, fuero)
+            }
+        }
+    }
+
+    fun selectConversation(conversation: ConversationRecord) {
+        activeQueryJob?.cancel()
+        _activeConversationId.value = conversation.id
+        _selectedFuero.value = conversation.fuero.ifBlank { "General" }
+        _turnState.value = ActiveTurnState.None
+        lastSubmittedPrompt = null
+        lastUserTurnPersisted = false
+    }
+
+    fun startNewConversation() {
+        clearConversation()
+    }
+
+    fun deleteConversation(conversationId: String) {
+        val repo = firestoreRepo ?: return
+        viewModelScope.launch {
+            val res = repo.deleteConversation(conversationId)
+            if (res.isSuccess && _activeConversationId.value == conversationId) {
+                clearConversation()
+            }
+        }
+    }
+
+    fun renameConversation(conversationId: String, newTitle: String) {
+        val repo = firestoreRepo ?: return
+        val clean = newTitle.trim()
+        if (clean.isEmpty()) return
+        viewModelScope.launch {
+            repo.renameConversation(conversationId, clean)
+        }
     }
 
     fun sendMessage(rawMessage: String) {
         val text = rawMessage.trim()
-        val current = _uiState.value
+        val currentTurn = _turnState.value
         if (text.isEmpty() ||
-            current is ParaguayanLawChatUiState.Loading ||
-            current is ParaguayanLawChatUiState.Streaming
+            currentTurn is ActiveTurnState.Loading ||
+            currentTurn is ActiveTurnState.Streaming
         ) {
             return
         }
 
         val fuero = _selectedFuero.value
-        val userMessage = LexIapyChatMessage(
-            id = "usr_${System.currentTimeMillis()}_${messageHistory.size}",
-            isFromUser = true,
-            text = text,
-            fuero = fuero
-        )
-        messageHistory.add(userMessage)
         lastSubmittedPrompt = text
         lastSubmittedFuero = fuero
+        lastSubmittedConversationId = _activeConversationId.value
+        lastUserTurnPersisted = false
 
-        streamResponse(prompt = text, fuero = fuero)
+        executeBackendStream(prompt = text, fuero = fuero)
     }
 
     fun retryLastMessage() {
         val prompt = lastSubmittedPrompt ?: return
-        val current = _uiState.value
-        if (current is ParaguayanLawChatUiState.Loading ||
-            current is ParaguayanLawChatUiState.Streaming
-        ) {
+        val currentTurn = _turnState.value
+        if (currentTurn is ActiveTurnState.Loading || currentTurn is ActiveTurnState.Streaming) {
             return
         }
-        streamResponse(prompt = prompt, fuero = lastSubmittedFuero)
+        executeBackendStream(prompt = prompt, fuero = lastSubmittedFuero)
+    }
+
+    fun cancelActiveQuery() {
+        if (activeQueryJob?.isActive == true) {
+            activeQueryJob?.cancel()
+            activeQueryJob = null
+            _turnState.value = ActiveTurnState.None
+        }
     }
 
     fun clearConversation() {
-        messageHistory.clear()
+        activeQueryJob?.cancel()
+        _activeConversationId.value = null
+        _localMessages.value = emptyList()
         lastSubmittedPrompt = null
-        chatSession = null
-        _uiState.value = ParaguayanLawChatUiState.Idle
+        lastSubmittedConversationId = null
+        lastUserTurnPersisted = false
+        _turnState.value = ActiveTurnState.None
     }
 
-    private fun getOrCreateSession(): Chat {
-        return chatSession ?: generativeModel.startChat().also { chatSession = it }
-    }
-
-    private fun streamResponse(prompt: String, fuero: String) {
-        viewModelScope.launch {
-            _uiState.value = ParaguayanLawChatUiState.Loading(messageHistory.toList())
-            val contextualPrompt = "Fuero / Materia: $fuero\nConsulta sobre derecho paraguayo: $prompt"
-            val accumulated = StringBuilder()
-            val sources = linkedSetOf<String>()
-
+    private fun executeBackendStream(prompt: String, fuero: String) {
+        activeQueryJob?.cancel()
+        activeQueryJob = viewModelScope.launch {
+            _turnState.value = ActiveTurnState.Loading
             try {
-                val session = getOrCreateSession()
-                withTimeout(TIMEOUT_MS) {
-                    session.sendMessageStream(contextualPrompt).collect { chunk ->
-                        val chunkText = chunk.text.orEmpty()
-                        if (chunkText.isNotEmpty()) {
-                            accumulated.append(chunkText)
-                        }
-                        chunk.candidates.firstOrNull()?.groundingMetadata?.groundingChunks?.forEach { gChunk ->
-                            gChunk.web?.let { web ->
-                                val label = listOfNotNull(
-                                    web.title?.takeIf { it.isNotBlank() },
-                                    web.uri?.takeIf { it.isNotBlank() }
-                                ).joinToString(" — ")
-                                if (label.isNotBlank()) sources.add(label)
-                            }
-                        }
+                val useFirestore = firestoreRepo != null && currentUserId.isNotBlank()
+                var convId = lastSubmittedConversationId ?: _activeConversationId.value
+                val historyPairs: List<Pair<String, String>>
 
-                        if (accumulated.isNotEmpty()) {
-                            _uiState.value = ParaguayanLawChatUiState.Streaming(
-                                messages = messageHistory.toList(),
-                                partialText = accumulated.toString(),
-                                sources = sources.toList()
+                if (useFirestore) {
+                    val repo = checkNotNull(firestoreRepo)
+                    if (convId.isNullOrBlank()) {
+                        val created = repo.createConversation(
+                            title = prompt.take(80),
+                            fuero = fuero,
+                            mode = LegalQueryMode.SEARCH_GROUNDING,
+                            lastPreview = prompt
+                        )
+                        convId = created.getOrElse { err ->
+                            _turnState.value = ActiveTurnState.Error(
+                                message = err.localizedMessage ?: "No se pudo crear la conversación en Firestore.",
+                                isConfigError = false
+                            )
+                            return@launch
+                        }
+                        _activeConversationId.value = convId
+                        lastSubmittedConversationId = convId
+                    }
+
+                    val existingMsgs = persistedMessagesFlow.value
+                    if (!lastUserTurnPersisted) {
+                        historyPairs = existingMsgs.map { (if (it.isFromUser) "USER" else "ASSISTANT") to it.text }
+                        val savedUser = repo.addMessage(
+                            conversationId = convId,
+                            role = "USER",
+                            text = prompt,
+                            modelUsed = LegalQueryMode.SEARCH_GROUNDING.modelLabel,
+                            citations = emptyList()
+                        )
+                        if (savedUser.isFailure) {
+                            _turnState.value = ActiveTurnState.Error(
+                                message = savedUser.exceptionOrNull()?.localizedMessage
+                                    ?: "No se pudo guardar el mensaje en Firestore.",
+                                isConfigError = false
+                            )
+                            return@launch
+                        }
+                        lastUserTurnPersisted = true
+                    } else {
+                        historyPairs = existingMsgs.dropLast(1).map { (if (it.isFromUser) "USER" else "ASSISTANT") to it.text }
+                    }
+                } else {
+                    if (!lastUserTurnPersisted) {
+                        historyPairs = _localMessages.value.map { (if (it.isFromUser) "USER" else "ASSISTANT") to it.text }
+                        val localMsg = LexIapyChatMessage(
+                            id = "usr_${System.currentTimeMillis()}_${_localMessages.value.size}",
+                            isFromUser = true,
+                            text = prompt,
+                            fuero = fuero
+                        )
+                        _localMessages.value = _localMessages.value + localMsg
+                        lastUserTurnPersisted = true
+                    } else {
+                        historyPairs = _localMessages.value.dropLast(1).map { (if (it.isFromUser) "USER" else "ASSISTANT") to it.text }
+                    }
+                }
+
+                var finalText = ""
+                var finalSources = emptyList<String>()
+                var finalModel = LegalQueryMode.SEARCH_GROUNDING.modelLabel
+
+                withTimeout(TIMEOUT_MS) {
+                    backendClient.streamLegalChat(
+                        BackendChatRequest(
+                            prompt = prompt,
+                            conversationId = convId,
+                            fuero = fuero,
+                            analysisMode = AnalysisOption.WEB_SEARCH.name,
+                            queryMode = LegalQueryMode.SEARCH_GROUNDING,
+                            analysisInstruction = AnalysisOption.WEB_SEARCH.instruction,
+                            history = historyPairs
+                        )
+                    ).collect { chunk ->
+                        finalText = chunk.accumulatedText
+                        finalSources = chunk.groundingSources
+                        finalModel = chunk.modelUsed
+                        if (finalText.isNotBlank()) {
+                            _turnState.value = ActiveTurnState.Streaming(
+                                partialText = finalText,
+                                sources = finalSources
                             )
                         }
                     }
                 }
 
-                val finalText = accumulated.toString().trim()
-                if (finalText.isEmpty()) {
-                    _uiState.value = ParaguayanLawChatUiState.Error(
-                        errorMessage = "El modelo Gemini no devolvió contenido. Intenta reformular tu consulta.",
-                        messages = messageHistory.toList()
+                val cleanAnswer = finalText.trim()
+                if (cleanAnswer.isEmpty()) {
+                    _turnState.value = ActiveTurnState.Error(
+                        message = "El backend FastAPI no devolvió contenido. Intenta reformular tu consulta.",
+                        isConfigError = false
                     )
                     return@launch
                 }
 
-                val assistantMessage = LexIapyChatMessage(
-                    id = "ast_${System.currentTimeMillis()}_${messageHistory.size}",
-                    isFromUser = false,
-                    text = finalText,
-                    fuero = fuero,
-                    sources = sources.toList()
-                )
-                messageHistory.add(assistantMessage)
+                if (useFirestore && !convId.isNullOrBlank()) {
+                    val repo = checkNotNull(firestoreRepo)
+                    repo.addMessage(
+                        conversationId = convId,
+                        role = "ASSISTANT",
+                        text = cleanAnswer,
+                        modelUsed = finalModel,
+                        citations = finalSources
+                    )
+                    repo.logAuditEvent(
+                        actionType = "CONSULTA_RAG",
+                        summary = "Consulta Directa FastAPI/pgvector · $fuero",
+                        details = prompt.take(240),
+                        sourceRefs = finalSources.take(5).joinToString(" | "),
+                        targetId = convId
+                    )
+                } else {
+                    val assistantMsg = LexIapyChatMessage(
+                        id = "ast_${System.currentTimeMillis()}_${_localMessages.value.size}",
+                        isFromUser = false,
+                        text = cleanAnswer,
+                        fuero = fuero,
+                        sources = finalSources
+                    )
+                    _localMessages.value = _localMessages.value + assistantMsg
+                }
+
                 lastSubmittedPrompt = null
-                _uiState.value = ParaguayanLawChatUiState.Success(messageHistory.toList())
+                lastUserTurnPersisted = false
+                _turnState.value = ActiveTurnState.None
+            } catch (e: BackendNotConfiguredException) {
+                Log.w(TAG, "FastAPI backend not configured", e)
+                _turnState.value = ActiveTurnState.Error(
+                    message = e.message ?: "El servidor FastAPI no está configurado.",
+                    isConfigError = true
+                )
             } catch (e: TimeoutCancellationException) {
-                Log.e(TAG, "Gemini request timed out after 60s", e)
-                _uiState.value = ParaguayanLawChatUiState.Error(
-                    errorMessage = "La consulta superó el tiempo límite de 60 segundos. Intenta nuevamente.",
-                    messages = messageHistory.toList()
+                Log.e(TAG, "FastAPI request timed out after 60s", e)
+                _turnState.value = ActiveTurnState.Error(
+                    message = "La consulta en FastAPI superó el tiempo límite de 60 segundos. Intenta nuevamente.",
+                    isConfigError = false
                 )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e(TAG, "Gemini request failed", e)
-                _uiState.value = ParaguayanLawChatUiState.Error(
-                    errorMessage = e.localizedMessage
-                        ?: "No se pudo obtener respuesta de Gemini para la consulta jurídica.",
-                    messages = messageHistory.toList()
+                Log.e(TAG, "FastAPI request failed", e)
+                _turnState.value = ActiveTurnState.Error(
+                    message = e.localizedMessage ?: "No se pudo obtener respuesta del backend FastAPI.",
+                    isConfigError = false
                 )
             }
         }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        activeQueryJob?.cancel()
     }
 }

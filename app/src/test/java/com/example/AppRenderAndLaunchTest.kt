@@ -171,4 +171,241 @@ class AllScreensRenderTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("portals_search_input").assertIsDisplayed()
     }
+
+    @Test
+    fun chatScreenRendersActiveCaseChipAndCitationVerificationDialog() {
+        val sampleCase = com.example.data.remote.LegalCaseRecord(
+            id = "case_100",
+            caratula = "González c/ Banco Central s/ Amparo",
+            clientName = "Carlos González",
+            fuero = "Constitucional",
+            confidentiality = "CONFIDENCIAL"
+        )
+        val assistantMsg = ChatMessageRecord(
+            id = "a1",
+            role = "ASSISTANT",
+            text = "Conforme al Art. 134 de la Constitución Nacional, procede el amparo.",
+            modelUsed = "gemini-4-hydrogen",
+            citations = listOf("Constitución Nacional · Art. 134")
+        )
+        val verificationState = com.example.ui.CitationVerificationDialogState(
+            messageId = "a1",
+            modelUsed = "gemini-4-hydrogen",
+            items = listOf(
+                com.example.data.domain.VerifiedCitationItem(
+                    detectedReference = "Art. 134 CN",
+                    status = com.example.data.domain.CitationVerificationStatus.VERIFICADA_CORPUS,
+                    matchedDocumentTitle = "Constitución Nacional (1992)",
+                    matchedArticle = "Art. 134 — Del Amparo",
+                    vigenciaStatus = "VIGENTE",
+                    officialUrl = "https://www.bacn.gov.py/leyes-paraguayas",
+                    excerpt = "Toda persona que por un acto u omisión ilegítimo se considere lesionada...",
+                    diagnosticNote = "Coincidencia verificada en BACN."
+                )
+            )
+        )
+        composeRule.setContent {
+            LexiaPyTheme(darkTheme = true) {
+                ChatScreen(
+                    messagesState = UiState.Success(listOf(assistantMsg)),
+                    temporaryMessages = emptyList(),
+                    isTemporaryChat = false,
+                    streamingState = StreamingChatState.Idle,
+                    selectedAnalysisOption = AnalysisOption.CONTRACT_REVIEW,
+                    selectedFuero = "Constitucional",
+                    pendingAttachment = null,
+                    ttsState = TtsPlaybackState(),
+                    prefilledPrompt = null,
+                    structuredUiState = ChatUiState.Idle,
+                    isStructuredMode = false,
+                    isDarkTheme = true,
+                    onOpenDrawer = {},
+                    onToggleTemporaryChat = { false },
+                    onToggleTheme = {},
+                    onToggleStructuredMode = {},
+                    onSendStructuredPrompt = {},
+                    onRetryStructured = {},
+                    onClearStructuredConversation = {},
+                    onClearPrefilledPrompt = {},
+                    onSelectAnalysisOption = {},
+                    onSelectFuero = {},
+                    onNewConversation = {},
+                    onAttachImage = { _, _ -> },
+                    onAttachTextDocument = { _, _ -> },
+                    onAttachBinaryDocument = { _, _, _ -> },
+                    onClearAttachment = {},
+                    onSendPrompt = {},
+                    onToggleTts = { _, _ -> },
+                    onSaveCitation = { _, _, _, _, _ -> },
+                    availableCases = listOf(sampleCase),
+                    activeCase = sampleCase,
+                    onSelectActiveCase = {},
+                    citationVerificationState = verificationState,
+                    onVerifyCitations = {},
+                    onDismissCitationVerification = {},
+                    onReportCitationIssue = { _, _ -> },
+                    onSaveAsDraft = {},
+                    onCreateTaskFromChat = { _, _, _, _ -> }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("chat_case_memory_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("verify_citations_button_a1").assertIsDisplayed()
+        composeRule.onNodeWithTag("save_draft_from_chat_a1").assertIsDisplayed()
+        composeRule.onNodeWithTag("create_task_from_chat_a1").assertIsDisplayed()
+    }
+
+    @Test
+    fun despachoWorkspaceScreenRendersAllSubTabsInLightTheme() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        if (com.google.firebase.FirebaseApp.getApps(context).isEmpty()) {
+            com.google.firebase.FirebaseApp.initializeApp(context)
+        }
+        val db = com.google.firebase.firestore.FirebaseFirestore.getInstance(
+            context.getString(R.string.firestore_database_id)
+        )
+        val inMemoryRoom = androidx.room.Room.inMemoryDatabaseBuilder(
+            context,
+            com.example.data.local.LegalVectorDatabase::class.java
+        ).allowMainThreadQueries().build()
+        val despachoVm = com.example.ui.DespachoViewModel(
+            firestoreRepo = com.example.data.remote.LegalFirestoreRepository(db),
+            vectorRepo = com.example.data.local.LegalVectorRepository(inMemoryRoom),
+            aiService = com.example.data.ai.LegalAiService(),
+            currentUserId = "test_user"
+        )
+        try {
+            composeRule.setContent {
+                LexiaPyTheme(darkTheme = false) {
+                    com.example.ui.screens.DespachoWorkspaceScreen(
+                        despachoViewModel = despachoVm,
+                        activeCase = null,
+                        onSelectActiveCaseForChat = {},
+                        onImportCaseDocument = { _, _, _, _, _ -> },
+                        onAskInChat = {}
+                    )
+                }
+            }
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("despacho_tab_cases").assertIsDisplayed()
+            composeRule.onNodeWithTag("despacho_tab_productivity").assertIsDisplayed().performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("productivity_mode_0").assertIsDisplayed()
+
+            composeRule.onNodeWithTag("despacho_tab_deadlines").assertIsDisplayed().performClick()
+            composeRule.waitForIdle()
+
+            composeRule.onNodeWithTag("despacho_tab_audit_crm").assertIsDisplayed().performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("audit_crm_section_0").assertIsDisplayed()
+        } finally {
+            inMemoryRoom.close()
+        }
+    }
+
+    @Test
+    fun chatScreenShowsConfigErrorDialogAndStopButtonWhenBusy() {
+        val sampleMessages = listOf(
+            ChatMessageRecord(id = "u1", role = "USER", text = "Consulta de prueba")
+        )
+        composeRule.setContent {
+            LexiaPyTheme(darkTheme = false) {
+                ChatScreen(
+                    messagesState = UiState.Success(sampleMessages),
+                    temporaryMessages = emptyList(),
+                    isTemporaryChat = false,
+                    streamingState = StreamingChatState.Error(
+                        message = "El servidor FastAPI no está configurado.",
+                        isConfigError = true,
+                        canRetry = true
+                    ),
+                    selectedAnalysisOption = AnalysisOption.WEB_SEARCH,
+                    selectedFuero = "General",
+                    pendingAttachment = null,
+                    ttsState = TtsPlaybackState(),
+                    prefilledPrompt = null,
+                    structuredUiState = ChatUiState.Idle,
+                    isStructuredMode = false,
+                    isDarkTheme = false,
+                    onOpenDrawer = {},
+                    onToggleTemporaryChat = { false },
+                    onToggleTheme = {},
+                    onToggleStructuredMode = {},
+                    onSendStructuredPrompt = {},
+                    onRetryStructured = {},
+                    onClearStructuredConversation = {},
+                    onClearPrefilledPrompt = {},
+                    onSelectAnalysisOption = {},
+                    onSelectFuero = {},
+                    onNewConversation = {},
+                    onAttachImage = { _, _ -> },
+                    onAttachTextDocument = { _, _ -> },
+                    onAttachBinaryDocument = { _, _, _ -> },
+                    onClearAttachment = {},
+                    onSendPrompt = {},
+                    onToggleTts = { _, _ -> },
+                    onSaveCitation = { _, _, _, _, _ -> }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("chat_error_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("chat_retry_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("chat_configure_backend_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("backend_url_input").assertIsDisplayed()
+        composeRule.onNodeWithTag("save_backend_url_button").assertIsDisplayed()
+    }
+
+    @Test
+    fun chatScreenShowsStopButtonWhenBusyAndInvokesCancel() {
+        var cancelled = false
+        composeRule.setContent {
+            LexiaPyTheme(darkTheme = true) {
+                ChatScreen(
+                    messagesState = UiState.Success(
+                        listOf(ChatMessageRecord(id = "u1", role = "USER", text = "Consulta en curso"))
+                    ),
+                    temporaryMessages = emptyList(),
+                    isTemporaryChat = false,
+                    streamingState = StreamingChatState.Streaming(
+                        text = "Analizando Art. 137 CN…",
+                        thinkingText = "",
+                        sources = listOf("BACN")
+                    ),
+                    selectedAnalysisOption = AnalysisOption.WEB_SEARCH,
+                    selectedFuero = "Constitucional",
+                    pendingAttachment = null,
+                    ttsState = TtsPlaybackState(),
+                    prefilledPrompt = null,
+                    structuredUiState = ChatUiState.Idle,
+                    isStructuredMode = false,
+                    isDarkTheme = true,
+                    onOpenDrawer = {},
+                    onToggleTemporaryChat = { false },
+                    onToggleTheme = {},
+                    onToggleStructuredMode = {},
+                    onSendStructuredPrompt = {},
+                    onRetryStructured = {},
+                    onClearStructuredConversation = {},
+                    onClearPrefilledPrompt = {},
+                    onSelectAnalysisOption = {},
+                    onSelectFuero = {},
+                    onNewConversation = {},
+                    onAttachImage = { _, _ -> },
+                    onAttachTextDocument = { _, _ -> },
+                    onAttachBinaryDocument = { _, _, _ -> },
+                    onClearAttachment = {},
+                    onSendPrompt = {},
+                    onToggleTts = { _, _ -> },
+                    onSaveCitation = { _, _, _, _, _ -> },
+                    onCancelGeneration = { cancelled = true }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("chat_send_button").assertIsDisplayed().performClick()
+        assert(cancelled)
+    }
 }

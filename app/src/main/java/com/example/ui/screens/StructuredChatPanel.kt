@@ -64,7 +64,8 @@ fun StructuredChatPanel(
     onRetry: () -> Unit,
     onToggleTts: (String, String) -> Unit,
     onSaveCitation: (title: String, sourceName: String, excerpt: String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onConfigureBackend: () -> Unit = {}
 ) {
     val extra = MaterialTheme.lexiaColors
     val listState = rememberLazyListState()
@@ -191,24 +192,36 @@ fun StructuredChatPanel(
                                 .fillMaxWidth()
                                 .testTag("structured_error_card")
                         ) {
-                            Row(
+                            Column(
                                 modifier = Modifier.padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
                                     text = uiState.message,
                                     color = extra.errorText,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.weight(1f)
+                                    style = MaterialTheme.typography.bodySmall
                                 )
-                                TextButton(
-                                    onClick = onRetry,
-                                    modifier = Modifier.testTag("structured_retry_button")
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Reintentar")
+                                    if (uiState.isConfigError) {
+                                        TextButton(
+                                            onClick = onConfigureBackend,
+                                            modifier = Modifier.testTag("structured_configure_backend_button")
+                                        ) {
+                                            Text("Configurar FastAPI", color = extra.bronze)
+                                        }
+                                    }
+                                    TextButton(
+                                        onClick = onRetry,
+                                        modifier = Modifier.testTag("structured_retry_button")
+                                    ) {
+                                        Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp), tint = extra.errorText)
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Reintentar", color = extra.errorText)
+                                    }
                                 }
                             }
                         }

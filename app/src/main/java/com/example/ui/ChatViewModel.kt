@@ -3,19 +3,18 @@ package com.example.ui
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.google.firebase.Firebase
-import com.google.firebase.ai.ai
-import com.google.firebase.ai.type.Schema
-import com.google.firebase.ai.type.content
-import com.google.firebase.ai.type.generationConfig
+import com.example.data.remote.BackendNotConfiguredException
+import com.example.data.remote.LegalFirestoreRepository
+import com.example.data.remote.LegalQueryMode
+import com.example.data.remote.LexiaBackendClient
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
-import org.json.JSONObject
 
 data class StructuredLegalAnswer(
     val titulo: String,
@@ -39,60 +38,27 @@ sealed interface ChatUiState {
     data class Success(val messages: List<StructuredChatMessage>) : ChatUiState
     data class Error(
         val message: String,
-        val previousMessages: List<StructuredChatMessage>
+        val previousMessages: List<StructuredChatMessage>,
+        val isConfigError: Boolean = false
     ) : ChatUiState
 }
 
-class ChatViewModel : ViewModel() {
+class ChatViewModel(
+    private val backendClient: LexiaBackendClient? = null,
+    private val firestoreRepo: LegalFirestoreRepository? = null,
+    private val currentUserId: String = ""
+) : ViewModel() {
 
     private companion object {
         const val TAG = "ChatViewModel"
-        const val MODEL_NAME = "gemini-4-hydrogen"
         const val TIMEOUT_MS = 60_000L
     }
 
-    private val legalResponseSchema = Schema.obj(
-        properties = mapOf(
-            "titulo" to Schema.string(description = "Título jurídico breve de la consulta en castellano"),
-            "resumenEjecutivo" to Schema.string(description = "Síntesis directa de la respuesta jurídica"),
-            "normativaAplicable" to Schema.array(
-                items = Schema.string(),
-                description = "Lista de artículos, leyes y códigos paraguayos aplicables"
-            ),
-            "analisisJuridico" to Schema.string(description = "Desarrollo doctrinal, procesal y sistemático"),
-            "fuentesOficiales" to Schema.array(
-                items = Schema.string(),
-                description = "Referencias oficiales de BACN, Poder Judicial o Corte Suprema de Justicia"
-            ),
-            "advertenciaAcademica" to Schema.string(description = "Nota de alcance académico")
-        ),
-        optionalProperties = listOf("advertenciaAcademica")
-    )
-
-    private val structuredModel by lazy {
-        Firebase.ai.generativeModel(
-            modelName = MODEL_NAME,
-            generationConfig = generationConfig {
-                temperature = 0.2f
-                responseMimeType = "application/json"
-                responseSchema = legalResponseSchema
-            },
-            systemInstruction = content {
-                text(
-                    """
-                    Eres LexIAPY Chat en modo Dictamen Jurídico Estructurado, especializado exclusivamente en la legislación, códigos vigentes y jurisprudencia de la República del Paraguay.
-                    Responde siempre en castellano jurídico académico y preciso.
-                    Cita únicamente artículos y leyes existentes del ordenamiento paraguayo (Constitución Nacional, Código Civil Ley 1183/85, Código Procesal Civil Ley 1337/88, Código Penal Ley 1160/97, Código del Trabajo Ley 213/93, Acordadas CSJ) e incluye como fuentes portales oficiales (bacn.gov.py, pj.gov.py, csj.gov.py).
-                    """.trimIndent()
-                )
-            }
-        )
-    }
-
-    private val chatSession by lazy { structuredModel.startChat() }
-
     private val messageHistory = mutableListOf<StructuredChatMessage>()
+    private var activeConversationId: String? = null
     private var lastFailedPrompt: String? = null
+    private var lastFailedFuero: String = "General"
+    private var activeJob: Job? = null
 
     private val _uiState = MutableStateFlow<ChatUiState>(ChatUiState.Idle)
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
@@ -108,50 +74,115 @@ class ChatViewModel : ViewModel() {
         )
         messageHistory.add(userMsg)
         lastFailedPrompt = query
+        lastFailedFuero = fuero
 
-        executeStructuredCall(
-            promptForModel = "Fuero / Materia: $fuero\nConsulta jurídica académica: $query"
-        )
+        executeStructuredCall(query = query, fuero = fuero, userAlreadyPersisted = false)
     }
 
-    fun retryLastQuery(fuero: String = "General") {
+    fun retryLastQuery(fuero: String = lastFailedFuero) {
         val retryPrompt = lastFailedPrompt ?: return
         if (_uiState.value is ChatUiState.Loading) return
-        executeStructuredCall(
-            promptForModel = "Fuero / Materia: $fuero\nConsulta jurídica académica: $retryPrompt"
-        )
+        executeStructuredCall(query = retryPrompt, fuero = fuero, userAlreadyPersisted = true)
+    }
+
+    fun cancelQuery() {
+        if (activeJob?.isActive == true) {
+            activeJob?.cancel()
+            activeJob = null
+            _uiState.value = if (messageHistory.isEmpty()) {
+                ChatUiState.Idle
+            } else {
+                ChatUiState.Success(messageHistory.toList())
+            }
+        }
     }
 
     fun clearConversation() {
+        activeJob?.cancel()
         messageHistory.clear()
+        activeConversationId = null
         lastFailedPrompt = null
         _uiState.value = ChatUiState.Idle
     }
 
-    private fun executeStructuredCall(promptForModel: String) {
-        viewModelScope.launch {
+    private fun executeStructuredCall(
+        query: String,
+        fuero: String,
+        userAlreadyPersisted: Boolean
+    ) {
+        activeJob?.cancel()
+        activeJob = viewModelScope.launch {
             _uiState.value = ChatUiState.Loading(messageHistory.toList())
             try {
-                val response = withTimeout(TIMEOUT_MS) {
-                    chatSession.sendMessage(promptForModel)
-                }
-                val jsonString = response.text
-                    ?: throw IllegalStateException("El modelo devolvió una respuesta JSON vacía.")
+                val client = backendClient ?: throw BackendNotConfiguredException()
 
-                val parsed = parseStructuredAnswer(jsonString)
+                if (firestoreRepo != null && currentUserId.isNotBlank() && !userAlreadyPersisted) {
+                    if (activeConversationId.isNullOrBlank()) {
+                        activeConversationId = firestoreRepo.createConversation(
+                            title = "[Dictamen] ${query.take(65)}",
+                            fuero = fuero,
+                            mode = LegalQueryMode.HIGH_THINKING,
+                            lastPreview = query
+                        ).getOrNull()
+                    }
+                    activeConversationId?.let { convId ->
+                        firestoreRepo.addMessage(
+                            conversationId = convId,
+                            role = "USER",
+                            text = query,
+                            modelUsed = "fastapi-structured",
+                            citations = emptyList()
+                        )
+                    }
+                }
+
+                val historyPairs = messageHistory
+                    .dropLast(1)
+                    .map { (if (it.isFromUser) "USER" else "ASSISTANT") to it.rawText }
+
+                val parsed = withTimeout(TIMEOUT_MS) {
+                    client.requestStructuredOpinion(
+                        prompt = query,
+                        fuero = fuero,
+                        conversationId = activeConversationId,
+                        history = historyPairs
+                    )
+                }
+
+                val summaryText = buildPlainSummary(parsed)
                 val assistantMsg = StructuredChatMessage(
                     id = "a_${System.currentTimeMillis()}",
                     isFromUser = false,
-                    rawText = buildPlainSummary(parsed),
+                    rawText = summaryText,
                     structuredAnswer = parsed
                 )
                 messageHistory.add(assistantMsg)
                 lastFailedPrompt = null
+
+                if (firestoreRepo != null && currentUserId.isNotBlank()) {
+                    activeConversationId?.let { convId ->
+                        firestoreRepo.addMessage(
+                            conversationId = convId,
+                            role = "ASSISTANT",
+                            text = summaryText,
+                            modelUsed = "fastapi-structured",
+                            citations = parsed.fuentesOficiales
+                        )
+                    }
+                }
+
                 _uiState.value = ChatUiState.Success(messageHistory.toList())
+            } catch (e: BackendNotConfiguredException) {
+                Log.w(TAG, "FastAPI backend not configured for structured query", e)
+                _uiState.value = ChatUiState.Error(
+                    message = e.message ?: "El servidor FastAPI no está configurado.",
+                    previousMessages = messageHistory.toList(),
+                    isConfigError = true
+                )
             } catch (e: TimeoutCancellationException) {
                 Log.e(TAG, "Structured legal query timed out after 60s", e)
                 _uiState.value = ChatUiState.Error(
-                    message = "La consulta superó el tiempo límite de 60 segundos. Intenta nuevamente.",
+                    message = "La consulta en FastAPI superó el tiempo límite de 60 segundos. Intenta nuevamente.",
                     previousMessages = messageHistory.toList()
                 )
             } catch (e: CancellationException) {
@@ -159,44 +190,11 @@ class ChatViewModel : ViewModel() {
             } catch (e: Exception) {
                 Log.e(TAG, "Structured legal query failed", e)
                 _uiState.value = ChatUiState.Error(
-                    message = e.localizedMessage ?: "No se pudo procesar la consulta legal estructurada.",
+                    message = e.localizedMessage ?: "No se pudo procesar el dictamen estructurado en FastAPI.",
                     previousMessages = messageHistory.toList()
                 )
             }
         }
-    }
-
-    private fun parseStructuredAnswer(jsonString: String): StructuredLegalAnswer {
-        val json = JSONObject(jsonString)
-        val normasArray = json.optJSONArray("normativaAplicable")
-        val normas = if (normasArray != null) {
-            (0 until normasArray.length()).mapNotNull { idx ->
-                normasArray.optString(idx).takeIf { it.isNotBlank() }
-            }
-        } else {
-            emptyList()
-        }
-
-        val fuentesArray = json.optJSONArray("fuentesOficiales")
-        val fuentes = if (fuentesArray != null) {
-            (0 until fuentesArray.length()).mapNotNull { idx ->
-                fuentesArray.optString(idx).takeIf { it.isNotBlank() }
-            }
-        } else {
-            emptyList()
-        }
-
-        return StructuredLegalAnswer(
-            titulo = json.optString("titulo", "Dictamen Jurídico"),
-            resumenEjecutivo = json.optString("resumenEjecutivo", ""),
-            normativaAplicable = normas,
-            analisisJuridico = json.optString("analisisJuridico", ""),
-            fuentesOficiales = fuentes,
-            advertenciaAcademica = json.optString(
-                "advertenciaAcademica",
-                "Orientación jurídica académica basada en normativa paraguaya; no sustituye patrocinio letrado."
-            )
-        )
     }
 
     private fun buildPlainSummary(answer: StructuredLegalAnswer): String = buildString {
@@ -211,4 +209,9 @@ class ChatViewModel : ViewModel() {
         appendLine()
         appendLine(answer.analisisJuridico)
     }.trim()
+
+    override fun onCleared() {
+        super.onCleared()
+        activeJob?.cancel()
+    }
 }

@@ -36,31 +36,46 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.filled.Balance
+import androidx.compose.material.icons.filled.FolderShared
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.ManageSearch
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.outlined.AddComment
 import androidx.compose.material.icons.outlined.Balance
+import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FolderShared
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.ManageSearch
 import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -98,10 +113,12 @@ import com.example.data.local.LegalVectorRepository
 import com.example.data.preferences.ThemePreferences
 import com.example.data.remote.ConversationRecord
 import com.example.data.remote.LegalFirestoreRepository
+import com.example.data.remote.LexiaBackendClient
 import com.example.data.remote.authStateFlow
 import com.example.data.remote.configureAppCheck
 import com.example.data.remote.signOutUser
 import com.example.ui.ChatViewModel
+import com.example.ui.DespachoViewModel
 import com.example.ui.LexiaViewModel
 import com.example.ui.ParaguayanLawChatViewModel
 import com.example.ui.UiState
@@ -109,7 +126,9 @@ import com.example.ui.components.CsjBackdropContainer
 import com.example.ui.components.LexiaMonogramBadge
 import com.example.ui.components.ThemeTogglePill
 import com.example.ui.screens.AuthScreen
+import com.example.ui.screens.BackendUrlConfigDialog
 import com.example.ui.screens.ChatScreen
+import com.example.ui.screens.DespachoWorkspaceScreen
 import com.example.ui.screens.LexIapyChatScreen
 import com.example.ui.screens.OfficialPortalsScreen
 import com.example.ui.screens.VectorSearchScreen
@@ -132,6 +151,7 @@ enum class LexiaTab(
     CHAT(R.string.nav_chat, "Consulta", Icons.Filled.Forum, Icons.Outlined.Forum, "nav_tab_chat"),
     LEXIAPY(R.string.nav_lexiapy, "LexIAPY", Icons.Filled.Balance, Icons.Outlined.Balance, "nav_tab_lexiapy"),
     VECTOR(R.string.nav_vector, "Índice", Icons.Filled.ManageSearch, Icons.Outlined.ManageSearch, "nav_tab_vector"),
+    CASES(R.string.nav_cases, "Despacho", Icons.Filled.FolderShared, Icons.Outlined.FolderShared, "nav_tab_cases"),
     PORTALS(R.string.nav_sources, "Portales", Icons.Filled.MenuBook, Icons.Outlined.MenuBook, "nav_tab_portals")
 }
 
@@ -206,6 +226,16 @@ private fun LexiaAuthenticatedShell(
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val extra = MaterialTheme.lexiaColors
 
+    val themePrefs = remember(context) { ThemePreferences(context.applicationContext) }
+    val fastApiBaseUrl by themePrefs.observeFastApiBaseUrl(BuildConfig.FASTAPI_BASE_URL)
+        .collectAsStateWithLifecycle(initialValue = BuildConfig.FASTAPI_BASE_URL)
+    val backendClient = remember(currentUserId) {
+        LexiaBackendClient(initialBaseUrl = fastApiBaseUrl)
+    }
+    LaunchedEffect(fastApiBaseUrl) {
+        backendClient.setBaseUrl(fastApiBaseUrl)
+    }
+
     val viewModel: LexiaViewModel = viewModel(
         key = currentUserId,
         factory = viewModelFactory {
@@ -218,27 +248,88 @@ private fun LexiaAuthenticatedShell(
                 LexiaViewModel(
                     firestoreRepo = LegalFirestoreRepository(db),
                     vectorRepo = LegalVectorRepository(LegalVectorDatabase.getInstance(app)),
-                    aiService = LegalAiService(),
+                    backendClient = backendClient,
                     ttsPlayer = LegalTtsPlayer(app),
+                    currentUserId = currentUserId,
+                    onPersistBackendUrl = { url -> themePrefs.setFastApiBaseUrl(url) }
+                )
+            }
+        }
+    )
+
+    val despachoViewModel: DespachoViewModel = viewModel(
+        key = "despacho_$currentUserId",
+        factory = viewModelFactory {
+            initializer {
+                val app = checkNotNull(this[APPLICATION_KEY]) {
+                    "APPLICATION_KEY missing from CreationExtras"
+                }
+                val databaseId = app.getString(R.string.firestore_database_id)
+                val db = FirebaseFirestore.getInstance(databaseId)
+                DespachoViewModel(
+                    firestoreRepo = LegalFirestoreRepository(db),
+                    vectorRepo = LegalVectorRepository(LegalVectorDatabase.getInstance(app)),
+                    aiService = LegalAiService(),
                     currentUserId = currentUserId
                 )
             }
         }
     )
 
-    val chatViewModel: ChatViewModel = viewModel(key = "structured_$currentUserId")
+    val chatViewModel: ChatViewModel = viewModel(
+        key = "structured_$currentUserId",
+        factory = viewModelFactory {
+            initializer {
+                val app = checkNotNull(this[APPLICATION_KEY]) {
+                    "APPLICATION_KEY missing from CreationExtras"
+                }
+                val databaseId = app.getString(R.string.firestore_database_id)
+                val db = FirebaseFirestore.getInstance(databaseId)
+                ChatViewModel(
+                    backendClient = backendClient,
+                    firestoreRepo = LegalFirestoreRepository(db),
+                    currentUserId = currentUserId
+                )
+            }
+        }
+    )
     val structuredUiState by chatViewModel.uiState.collectAsStateWithLifecycle()
 
-    val paraguayanLawChatViewModel: ParaguayanLawChatViewModel = viewModel(key = "lexiapy_$currentUserId")
+    val paraguayanLawChatViewModel: ParaguayanLawChatViewModel = viewModel(
+        key = "lexiapy_$currentUserId",
+        factory = viewModelFactory {
+            initializer {
+                val app = checkNotNull(this[APPLICATION_KEY]) {
+                    "APPLICATION_KEY missing from CreationExtras"
+                }
+                val databaseId = app.getString(R.string.firestore_database_id)
+                val db = FirebaseFirestore.getInstance(databaseId)
+                ParaguayanLawChatViewModel(
+                    backendClient = backendClient,
+                    firestoreRepo = LegalFirestoreRepository(db),
+                    currentUserId = currentUserId
+                )
+            }
+        }
+    )
     val lexIapyChatState by paraguayanLawChatViewModel.uiState.collectAsStateWithLifecycle()
     val lexIapySelectedFuero by paraguayanLawChatViewModel.selectedFuero.collectAsStateWithLifecycle()
+    val lexIapyConversationsState by paraguayanLawChatViewModel.conversationsState.collectAsStateWithLifecycle()
+    val lexIapyActiveConvId by paraguayanLawChatViewModel.activeConversationId.collectAsStateWithLifecycle()
 
     var currentTab by rememberSaveable { mutableStateOf(LexiaTab.CHAT) }
     var isStructuredMode by rememberSaveable { mutableStateOf(false) }
     var prefilledChatPrompt by rememberSaveable { mutableStateOf<String?>(null) }
+    var showBackendDialog by rememberSaveable { mutableStateOf(false) }
 
     val conversationsState by viewModel.conversationsState.collectAsStateWithLifecycle()
+    val filteredConversationsState by viewModel.filteredConversationsState.collectAsStateWithLifecycle()
+    val conversationSearchQuery by viewModel.conversationSearchQuery.collectAsStateWithLifecycle()
+    val backendBaseUrl by viewModel.backendBaseUrl.collectAsStateWithLifecycle()
     val activeConversationId by viewModel.activeConversationId.collectAsStateWithLifecycle()
+    val casesState by viewModel.casesState.collectAsStateWithLifecycle()
+    val activeCase by viewModel.selectedCase.collectAsStateWithLifecycle()
+    val citationVerificationState by viewModel.citationVerificationState.collectAsStateWithLifecycle()
     val messagesState by viewModel.messagesState.collectAsStateWithLifecycle()
     val temporaryMessages by viewModel.temporaryMessages.collectAsStateWithLifecycle()
     val isTemporaryChat by viewModel.isTemporaryChat.collectAsStateWithLifecycle()
@@ -251,6 +342,7 @@ private fun LexiaAuthenticatedShell(
     val vectorSearchState by viewModel.vectorSearchState.collectAsStateWithLifecycle()
     val ttsState by viewModel.ttsState.collectAsStateWithLifecycle()
     val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
+    val despachoFeedback by despachoViewModel.despachoFeedback.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(statusBanner) {
@@ -258,6 +350,13 @@ private fun LexiaAuthenticatedShell(
         if (!msg.isNullOrBlank()) {
             snackbarHostState.showSnackbar(msg)
             viewModel.clearStatusBanner()
+        }
+    }
+    LaunchedEffect(despachoFeedback) {
+        val msg = despachoFeedback
+        if (!msg.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(msg)
+            despachoViewModel.clearFeedback()
         }
     }
 
@@ -270,7 +369,9 @@ private fun LexiaAuthenticatedShell(
         scope.launch { drawerState.open() }
     }
 
-    val conversations = (conversationsState as? UiState.Success)?.data.orEmpty()
+    val allConversations = (conversationsState as? UiState.Success)?.data.orEmpty()
+    val filteredConversations = (filteredConversationsState as? UiState.Success)?.data.orEmpty()
+    val lexIapyConversations = (lexIapyConversationsState as? UiState.Success)?.data.orEmpty()
 
     val signOutAction: () -> Unit = {
         signOutUser(
@@ -294,10 +395,14 @@ private fun LexiaAuthenticatedShell(
                     currentTab = currentTab,
                     userDisplayName = userDisplayName,
                     isDarkTheme = isDarkTheme,
-                    conversations = conversations,
+                    conversations = filteredConversations,
+                    totalConversationCount = allConversations.size,
+                    searchQuery = conversationSearchQuery,
+                    onSearchQueryChange = viewModel::setConversationSearchQuery,
                     activeConversationId = activeConversationId,
                     isTemporaryChat = isTemporaryChat,
                     isStructuredMode = isStructuredMode,
+                    backendBaseUrl = backendBaseUrl,
                     onSelectTab = { tab ->
                         currentTab = tab
                         scope.launch { drawerState.close() }
@@ -314,6 +419,12 @@ private fun LexiaAuthenticatedShell(
                         viewModel.selectConversation(conv)
                         currentTab = LexiaTab.CHAT
                         scope.launch { drawerState.close() }
+                    },
+                    onRenameConversation = viewModel::renameConversation,
+                    onDeleteConversation = viewModel::deleteConversation,
+                    onOpenBackendConfig = {
+                        scope.launch { drawerState.close() }
+                        showBackendDialog = true
                     },
                     onSignOut = signOutAction,
                     showHistoryInline = true
@@ -332,6 +443,7 @@ private fun LexiaAuthenticatedShell(
                 Box(modifier = contentModifier) {
                     when (currentTab) {
                         LexiaTab.CHAT -> {
+                            val availableCases = (casesState as? UiState.Success)?.data.orEmpty()
                             ChatScreen(
                                 messagesState = messagesState,
                                 temporaryMessages = temporaryMessages,
@@ -370,7 +482,22 @@ private fun LexiaAuthenticatedShell(
                                 onToggleTts = viewModel::toggleSpeechForMessage,
                                 onSaveCitation = { title, fuero, srcName, srcUrl, excerpt ->
                                     viewModel.saveCitation(title, fuero, srcName, srcUrl, excerpt)
-                                }
+                                },
+                                availableCases = availableCases,
+                                activeCase = activeCase,
+                                onSelectActiveCase = viewModel::selectActiveCase,
+                                citationVerificationState = citationVerificationState,
+                                onVerifyCitations = viewModel::verifyMessageCitations,
+                                onDismissCitationVerification = viewModel::dismissCitationVerification,
+                                onReportCitationIssue = viewModel::reportCitationIssue,
+                                onSaveAsDraft = viewModel::saveMessageAsDraft,
+                                onCreateTaskFromChat = viewModel::createTaskFromChat,
+                                backendBaseUrl = backendBaseUrl,
+                                onConfigureBackendUrl = viewModel::updateBackendBaseUrl,
+                                onCancelGeneration = viewModel::cancelActiveChatQuery,
+                                onRetryLastPrompt = viewModel::retryLastFailedPrompt,
+                                onDismissError = viewModel::clearStreamingError,
+                                onCancelStructured = chatViewModel::cancelQuery
                             )
                         }
 
@@ -384,7 +511,15 @@ private fun LexiaAuthenticatedShell(
                                 onClearConversation = paraguayanLawChatViewModel::clearConversation,
                                 onFeedback = { msg ->
                                     scope.launch { snackbarHostState.showSnackbar(msg) }
-                                }
+                                },
+                                backendBaseUrl = backendBaseUrl,
+                                conversations = lexIapyConversations,
+                                activeConversationId = lexIapyActiveConvId,
+                                onSelectConversation = paraguayanLawChatViewModel::selectConversation,
+                                onRenameConversation = paraguayanLawChatViewModel::renameConversation,
+                                onDeleteConversation = paraguayanLawChatViewModel::deleteConversation,
+                                onCancelQuery = paraguayanLawChatViewModel::cancelActiveQuery,
+                                onOpenBackendConfig = { showBackendDialog = true }
                             )
                         }
 
@@ -405,6 +540,32 @@ private fun LexiaAuthenticatedShell(
                                 onDeleteCitation = viewModel::deleteCitation,
                                 onFeedback = { msg ->
                                     scope.launch { snackbarHostState.showSnackbar(msg) }
+                                },
+                                onSearchWithFilters = viewModel::searchVectorDatabase,
+                                onDeleteCustomDocument = viewModel::deleteCustomDocument
+                            )
+                        }
+
+                        LexiaTab.CASES -> {
+                            DespachoWorkspaceScreen(
+                                despachoViewModel = despachoViewModel,
+                                activeCase = activeCase,
+                                onSelectActiveCaseForChat = { caseId ->
+                                    viewModel.selectActiveCase(caseId)
+                                },
+                                onImportCaseDocument = { title, fuero, rawText, caseId, confidentiality ->
+                                    viewModel.indexCustomDocument(
+                                        title = title,
+                                        fuero = fuero,
+                                        rawText = rawText,
+                                        sourceType = "IMPORTADO",
+                                        caseId = caseId,
+                                        confidentiality = confidentiality
+                                    )
+                                },
+                                onAskInChat = { prompt ->
+                                    prefilledChatPrompt = prompt
+                                    currentTab = LexiaTab.CHAT
                                 }
                             )
                         }
@@ -442,10 +603,14 @@ private fun LexiaAuthenticatedShell(
                                 currentTab = currentTab,
                                 userDisplayName = userDisplayName,
                                 isDarkTheme = isDarkTheme,
-                                conversations = conversations,
+                                conversations = filteredConversations,
+                                totalConversationCount = allConversations.size,
+                                searchQuery = conversationSearchQuery,
+                                onSearchQueryChange = viewModel::setConversationSearchQuery,
                                 activeConversationId = activeConversationId,
                                 isTemporaryChat = isTemporaryChat,
                                 isStructuredMode = isStructuredMode,
+                                backendBaseUrl = backendBaseUrl,
                                 onSelectTab = { currentTab = it },
                                 onToggleTheme = onToggleTheme,
                                 onNewConversation = {
@@ -458,6 +623,9 @@ private fun LexiaAuthenticatedShell(
                                     viewModel.selectConversation(conv)
                                     currentTab = LexiaTab.CHAT
                                 },
+                                onRenameConversation = viewModel::renameConversation,
+                                onDeleteConversation = viewModel::deleteConversation,
+                                onOpenBackendConfig = { showBackendDialog = true },
                                 onSignOut = signOutAction,
                                 showHistoryInline = false,
                                 onOpenHistoryDrawer = openDrawer
@@ -523,6 +691,20 @@ private fun LexiaAuthenticatedShell(
             }
         }
     }
+
+    if (showBackendDialog) {
+        BackendUrlConfigDialog(
+            currentUrl = backendBaseUrl,
+            onDismiss = { showBackendDialog = false },
+            onSave = { candidate ->
+                val result = viewModel.updateBackendBaseUrl(candidate)
+                if (result.isSuccess) {
+                    showBackendDialog = false
+                }
+                result
+            }
+        )
+    }
 }
 
 @Composable
@@ -531,18 +713,27 @@ private fun SidebarContent(
     userDisplayName: String,
     isDarkTheme: Boolean,
     conversations: List<ConversationRecord>,
+    totalConversationCount: Int,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
     activeConversationId: String?,
     isTemporaryChat: Boolean,
     isStructuredMode: Boolean,
+    backendBaseUrl: String,
     onSelectTab: (LexiaTab) -> Unit,
     onToggleTheme: () -> Unit,
     onNewConversation: () -> Unit,
     onSelectConversation: (ConversationRecord) -> Unit,
+    onRenameConversation: (String, String) -> Unit,
+    onDeleteConversation: (String) -> Unit,
+    onOpenBackendConfig: () -> Unit,
     onSignOut: () -> Unit,
     showHistoryInline: Boolean,
     onOpenHistoryDrawer: (() -> Unit)? = null
 ) {
     val extra = MaterialTheme.lexiaColors
+    var renameTarget by remember { mutableStateOf<ConversationRecord?>(null) }
+    var deleteTarget by remember { mutableStateOf<ConversationRecord?>(null) }
 
     Column(
         modifier = Modifier
@@ -700,6 +891,36 @@ private fun SidebarContent(
                 )
             }
 
+            // Configuración de backend FastAPI
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Button, onClick = onOpenBackendConfig)
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .testTag("sidebar_backend_config_button"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.CloudQueue,
+                    contentDescription = null,
+                    tint = if (backendBaseUrl.isBlank()) extra.sidebarMuted else extra.bronzeSoft,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = if (backendBaseUrl.isBlank()) "FastAPI (sin configurar)" else "FastAPI conectado",
+                    style = TextStyle(
+                        fontFamily = SourceSans3FontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.5.sp
+                    ),
+                    color = extra.sidebarText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
             if (!showHistoryInline && onOpenHistoryDrawer != null) {
                 Row(
                     modifier = Modifier
@@ -718,7 +939,7 @@ private fun SidebarContent(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "Historial (${conversations.size})",
+                        text = "Historial ($totalConversationCount)",
                         style = TextStyle(
                             fontFamily = SourceSans3FontFamily,
                             fontWeight = FontWeight.SemiBold,
@@ -730,13 +951,13 @@ private fun SidebarContent(
             }
         }
 
-        if (showHistoryInline && conversations.isNotEmpty()) {
+        if (showHistoryInline && totalConversationCount > 0) {
             HorizontalDivider(
                 color = extra.sidebarCardBorder,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
             )
             Text(
-                text = "CONSULTAS RECIENTES",
+                text = "CONSULTAS RECIENTES ($totalConversationCount)",
                 style = TextStyle(
                     fontFamily = SourceSans3FontFamily,
                     fontWeight = FontWeight.Bold,
@@ -745,6 +966,39 @@ private fun SidebarContent(
                 ),
                 color = extra.sidebarSubtle,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
+            )
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = onSearchQueryChange,
+                placeholder = {
+                    Text(
+                        text = "Filtrar historial…",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = extra.sidebarMuted
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Outlined.Search,
+                        contentDescription = null,
+                        tint = extra.sidebarMuted,
+                        modifier = Modifier.size(16.dp)
+                    )
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(10.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = extra.sidebarCardBg,
+                    unfocusedContainerColor = extra.sidebarCardBg,
+                    focusedBorderColor = extra.bronzeSoft,
+                    unfocusedBorderColor = extra.sidebarCardBorder,
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = extra.sidebarText
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 4.dp)
+                    .testTag("history_search_input")
             )
             LazyColumn(
                 modifier = Modifier
@@ -764,10 +1018,10 @@ private fun SidebarContent(
                             .clip(RoundedCornerShape(10.dp))
                             .background(if (isSelected) extra.sidebarCardBg else Color.Transparent)
                             .clickable { onSelectConversation(conv) }
-                            .padding(horizontal = 12.dp, vertical = 9.dp)
+                            .padding(start = 10.dp, end = 2.dp, top = 6.dp, bottom = 6.dp)
                             .testTag("conversation_chip_${conv.id}"),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.History,
@@ -783,6 +1037,49 @@ private fun SidebarContent(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
+                        Box {
+                            var rowMenuExpanded by remember(conv.id) { mutableStateOf(false) }
+                            IconButton(
+                                onClick = { rowMenuExpanded = true },
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("conversation_more_${conv.id}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.MoreVert,
+                                    contentDescription = stringResource(R.string.chat_more_options),
+                                    tint = extra.sidebarMuted,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = rowMenuExpanded,
+                                onDismissRequest = { rowMenuExpanded = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.chat_rename_conversation)) },
+                                    leadingIcon = {
+                                        Icon(Icons.Outlined.Edit, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        rowMenuExpanded = false
+                                        renameTarget = conv
+                                    },
+                                    modifier = Modifier.testTag("rename_conv_${conv.id}")
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.chat_delete_conversation)) },
+                                    leadingIcon = {
+                                        Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = extra.errorText)
+                                    },
+                                    onClick = {
+                                        rowMenuExpanded = false
+                                        deleteTarget = conv
+                                    },
+                                    modifier = Modifier.testTag("delete_conv_${conv.id}")
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -878,6 +1175,72 @@ private fun SidebarContent(
                 }
             }
         }
+    }
+
+    renameTarget?.let { target ->
+        var editedTitle by remember(target.id) { mutableStateOf(target.title) }
+        AlertDialog(
+            onDismissRequest = { renameTarget = null },
+            containerColor = extra.paper,
+            titleContentColor = extra.text,
+            textContentColor = extra.text,
+            title = { Text(stringResource(R.string.chat_rename_conversation)) },
+            text = {
+                OutlinedTextField(
+                    value = editedTitle,
+                    onValueChange = { editedTitle = it },
+                    label = { Text("Título") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onRenameConversation(target.id, editedTitle)
+                        renameTarget = null
+                    },
+                    enabled = editedTitle.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = extra.bronze, contentColor = extra.onBronze)
+                ) {
+                    Text("Guardar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { renameTarget = null }) {
+                    Text("Cancelar", color = extra.muted)
+                }
+            }
+        )
+    }
+
+    deleteTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            containerColor = extra.paper,
+            titleContentColor = extra.text,
+            textContentColor = extra.text,
+            title = { Text(stringResource(R.string.chat_delete_conversation)) },
+            text = {
+                Text("¿Deseas eliminar \"${target.title}\" y todos sus mensajes guardados?")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteConversation(target.id)
+                        deleteTarget = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = extra.errorText, contentColor = Color.White)
+                ) {
+                    Text("Eliminar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTarget = null }) {
+                    Text("Cancelar", color = extra.muted)
+                }
+            }
+        )
     }
 }
 

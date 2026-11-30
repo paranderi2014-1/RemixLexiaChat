@@ -51,23 +51,39 @@ import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.FactCheck
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.FolderShared
 import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.HistoryToggleOff
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.OpenInBrowser
+import androidx.compose.material.icons.outlined.Policy
+import androidx.compose.material.icons.outlined.PostAdd
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.outlined.StopCircle
+import androidx.compose.material.icons.outlined.Summarize
 import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -82,6 +98,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -105,11 +122,16 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.data.catalog.ParaguayLegalCatalog
+import com.example.data.domain.CitationVerificationStatus
+import com.example.data.domain.VerifiedCitationItem
 import com.example.data.remote.ChatMessageRecord
+import com.example.data.remote.LegalCaseRecord
 import com.example.ui.AnalysisOption
 import com.example.ui.ChatUiState
+import com.example.ui.CitationVerificationDialogState
 import com.example.ui.PendingAttachment
 import com.example.ui.StreamingChatState
 import com.example.ui.TtsPlaybackState
@@ -160,7 +182,22 @@ fun ChatScreen(
     onClearAttachment: () -> Unit,
     onSendPrompt: (String) -> Unit,
     onToggleTts: (String, String) -> Unit,
-    onSaveCitation: (title: String, fuero: String, sourceName: String, sourceUrl: String, excerpt: String) -> Unit
+    onSaveCitation: (title: String, fuero: String, sourceName: String, sourceUrl: String, excerpt: String) -> Unit,
+    availableCases: List<LegalCaseRecord> = emptyList(),
+    activeCase: LegalCaseRecord? = null,
+    onSelectActiveCase: (String?) -> Unit = {},
+    citationVerificationState: CitationVerificationDialogState? = null,
+    onVerifyCitations: (ChatMessageRecord) -> Unit = {},
+    onDismissCitationVerification: () -> Unit = {},
+    onReportCitationIssue: (VerifiedCitationItem, String) -> Unit = { _, _ -> },
+    onSaveAsDraft: (ChatMessageRecord) -> Unit = {},
+    onCreateTaskFromChat: (title: String, days: Int, fuero: String, ruleName: String) -> Unit = { _, _, _, _ -> },
+    backendBaseUrl: String = "",
+    onConfigureBackendUrl: (String) -> Result<Unit> = { Result.success(Unit) },
+    onCancelGeneration: () -> Unit = {},
+    onRetryLastPrompt: () -> Unit = {},
+    onDismissError: () -> Unit = {},
+    onCancelStructured: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -173,6 +210,9 @@ fun ChatScreen(
     var analyzeMenuExpanded by remember { mutableStateOf(false) }
     var moreMenuExpanded by remember { mutableStateOf(false) }
     var fueroSubmenuExpanded by remember { mutableStateOf(false) }
+    var caseSelectorExpanded by remember { mutableStateOf(false) }
+    var taskDialogSeed by remember { mutableStateOf<String?>(null) }
+    var showBackendConfigDialog by rememberSaveable { mutableStateOf(false) }
 
     val listState = rememberLazyListState()
 
@@ -444,6 +484,81 @@ fun ChatScreen(
                 testTagPrefix = "chat_fuero_pill"
             )
 
+            // Selector compacto de Memoria de Expediente activo (aislamiento y contexto del caso)
+            if (availableCases.isNotEmpty() || activeCase != null) {
+                Box {
+                    Surface(
+                        color = if (activeCase != null) extra.successBg else extra.paper,
+                        shape = CircleShape,
+                        border = BorderStroke(
+                            1.dp,
+                            if (activeCase != null) extra.successText.copy(alpha = 0.45f) else extra.line
+                        ),
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable(role = Role.Button) { caseSelectorExpanded = true }
+                            .testTag("chat_case_memory_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.FolderShared,
+                                contentDescription = "Memoria de expediente",
+                                tint = if (activeCase != null) extra.successText else extra.bronze,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = if (activeCase != null) {
+                                    "Expediente: ${activeCase.caratula} (${activeCase.confidentiality})"
+                                } else {
+                                    "Vincular expediente (${availableCases.size})"
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (activeCase != null) extra.successText else extra.text,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = 280.dp)
+                            )
+                        }
+                    }
+
+                    DropdownMenu(
+                        expanded = caseSelectorExpanded,
+                        onDismissRequest = { caseSelectorExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Sin expediente vinculado (consulta general)") },
+                            trailingIcon = if (activeCase == null) {
+                                { Icon(Icons.Outlined.Check, contentDescription = null) }
+                            } else {
+                                null
+                            },
+                            onClick = {
+                                caseSelectorExpanded = false
+                                onSelectActiveCase(null)
+                            }
+                        )
+                        availableCases.forEach { legalCase ->
+                            DropdownMenuItem(
+                                text = { Text("${legalCase.caratula} · ${legalCase.fuero}") },
+                                trailingIcon = if (activeCase?.id == legalCase.id) {
+                                    { Icon(Icons.Outlined.Check, contentDescription = null) }
+                                } else {
+                                    null
+                                },
+                                onClick = {
+                                    caseSelectorExpanded = false
+                                    onSelectActiveCase(legalCase.id)
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
             // Contenedor principal de conversación redondeado 22dp (idéntico al HTML)
             Card(
                 shape = RoundedCornerShape(22.dp),
@@ -477,7 +592,8 @@ fun ChatScreen(
                                         excerpt.take(2500)
                                     )
                                 },
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                onConfigureBackend = { showBackendConfigDialog = true }
                             )
                         } else {
                             when {
@@ -552,6 +668,25 @@ fun ChatScreen(
                                                             "https://www.bacn.gov.py/leyes-paraguayas",
                                                             msg.text.take(2500)
                                                         )
+                                                    },
+                                                    onVerifyCitations = {
+                                                        showTemporaryHint("Verificando citas y vigencia normativa…")
+                                                        onVerifyCitations(msg)
+                                                    },
+                                                    onSaveAsDraft = {
+                                                        onSaveAsDraft(msg)
+                                                    },
+                                                    onCreateTask = {
+                                                        taskDialogSeed = msg.text.lineSequence().firstOrNull().orEmpty().take(90)
+                                                            .ifBlank { "Seguimiento jurídico" }
+                                                    },
+                                                    onShareText = {
+                                                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                                            type = "text/plain"
+                                                            putExtra(Intent.EXTRA_SUBJECT, "LexIAPY Paraguay · Consulta")
+                                                            putExtra(Intent.EXTRA_TEXT, msg.text)
+                                                        }
+                                                        context.startActivity(Intent.createChooser(sendIntent, "Exportar análisis jurídico"))
                                                     }
                                                 )
                                             }
@@ -584,14 +719,55 @@ fun ChatScreen(
                                                         color = extra.errorBg,
                                                         shape = RoundedCornerShape(16.dp),
                                                         border = BorderStroke(1.dp, extra.errorText.copy(alpha = 0.35f)),
-                                                        modifier = Modifier.fillMaxWidth()
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .testTag("chat_error_card")
                                                     ) {
-                                                        Text(
-                                                            text = streamingState.message,
-                                                            color = extra.errorText,
-                                                            style = MaterialTheme.typography.bodyMedium,
-                                                            modifier = Modifier.padding(14.dp)
-                                                        )
+                                                        Column(
+                                                            modifier = Modifier.padding(14.dp),
+                                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                                        ) {
+                                                            Text(
+                                                                text = streamingState.message,
+                                                                color = extra.errorText,
+                                                                style = MaterialTheme.typography.bodyMedium
+                                                            )
+                                                            Row(
+                                                                modifier = Modifier.fillMaxWidth(),
+                                                                horizontalArrangement = Arrangement.End,
+                                                                verticalAlignment = Alignment.CenterVertically
+                                                            ) {
+                                                                TextButton(
+                                                                    onClick = onDismissError,
+                                                                    modifier = Modifier.testTag("chat_dismiss_error_button")
+                                                                ) {
+                                                                    Text("Descartar", color = extra.muted)
+                                                                }
+                                                                if (streamingState.isConfigError) {
+                                                                    TextButton(
+                                                                        onClick = { showBackendConfigDialog = true },
+                                                                        modifier = Modifier.testTag("chat_configure_backend_button")
+                                                                    ) {
+                                                                        Text(stringResource(R.string.chat_configure_backend), color = extra.bronze)
+                                                                    }
+                                                                }
+                                                                if (streamingState.canRetry) {
+                                                                    TextButton(
+                                                                        onClick = onRetryLastPrompt,
+                                                                        modifier = Modifier.testTag("chat_retry_button")
+                                                                    ) {
+                                                                        Icon(
+                                                                            imageVector = Icons.Outlined.Refresh,
+                                                                            contentDescription = null,
+                                                                            modifier = Modifier.size(16.dp),
+                                                                            tint = extra.errorText
+                                                                        )
+                                                                        Spacer(modifier = Modifier.width(4.dp))
+                                                                        Text("Reintentar", color = extra.errorText)
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
                                                     }
                                                 }
                                             }
@@ -725,13 +901,19 @@ fun ChatScreen(
                                     .testTag("chat_prompt_input")
                             )
 
-                            val canSend = !isBusy && (inputText.isNotBlank() || pendingAttachment != null)
+                            val canSend = inputText.isNotBlank() || pendingAttachment != null
                             IconButton(
-                                onClick = sendCurrentPrompt,
-                                enabled = canSend,
+                                onClick = {
+                                    if (isBusy) {
+                                        if (isStructuredMode) onCancelStructured() else onCancelGeneration()
+                                    } else {
+                                        sendCurrentPrompt()
+                                    }
+                                },
+                                enabled = isBusy || canSend,
                                 colors = IconButtonDefaults.iconButtonColors(
-                                    containerColor = extra.bronze,
-                                    contentColor = extra.onBronze,
+                                    containerColor = if (isBusy) extra.errorText else extra.bronze,
+                                    contentColor = if (isBusy) Color.White else extra.onBronze,
                                     disabledContainerColor = extra.bronze.copy(alpha = 0.40f),
                                     disabledContentColor = extra.onBronze.copy(alpha = 0.70f)
                                 ),
@@ -741,10 +923,10 @@ fun ChatScreen(
                                     .testTag("chat_send_button")
                             ) {
                                 if (isBusy) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(20.dp),
-                                        strokeWidth = 2.dp,
-                                        color = extra.onBronze
+                                    Icon(
+                                        imageVector = Icons.Rounded.Stop,
+                                        contentDescription = stringResource(R.string.chat_stop_generation),
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 } else {
                                     Icon(
@@ -823,11 +1005,14 @@ fun ChatScreen(
                                         AnalysisOption.WEB_SEARCH -> Icons.Outlined.Public
                                         AnalysisOption.EXPLAIN -> Icons.Outlined.School
                                         AnalysisOption.DEEP_RESEARCH -> Icons.Outlined.Psychology
+                                        AnalysisOption.CONTRACT_REVIEW -> Icons.Outlined.Policy
+                                        AnalysisOption.DRAFT_PREP -> Icons.Outlined.EditNote
+                                        AnalysisOption.CASE_SUMMARY -> Icons.Outlined.Summarize
                                     }
                                     IconButton(
                                         onClick = {
                                             analyzeMenuExpanded = true
-                                            showTemporaryHint("Analizar: elige búsqueda web, explicar o investigación profunda")
+                                            showTemporaryHint("Analizar: elige el modo de trabajo jurídico")
                                         },
                                         colors = IconButtonDefaults.iconButtonColors(
                                             containerColor = extra.ivory,
@@ -853,6 +1038,9 @@ fun ChatScreen(
                                                 AnalysisOption.WEB_SEARCH -> Icons.Outlined.Public
                                                 AnalysisOption.EXPLAIN -> Icons.Outlined.School
                                                 AnalysisOption.DEEP_RESEARCH -> Icons.Outlined.Psychology
+                                                AnalysisOption.CONTRACT_REVIEW -> Icons.Outlined.Policy
+                                                AnalysisOption.DRAFT_PREP -> Icons.Outlined.EditNote
+                                                AnalysisOption.CASE_SUMMARY -> Icons.Outlined.Summarize
                                             }
                                             DropdownMenuItem(
                                                 text = { Text(option.label) },
@@ -964,6 +1152,25 @@ fun ChatScreen(
                                                     )
                                                 }
                                             )
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        if (backendBaseUrl.isBlank()) {
+                                                            "Servidor FastAPI (sin configurar)"
+                                                        } else {
+                                                            "Servidor FastAPI (conectado)"
+                                                        }
+                                                    )
+                                                },
+                                                leadingIcon = {
+                                                    Icon(Icons.Outlined.CloudQueue, contentDescription = null)
+                                                },
+                                                onClick = {
+                                                    moreMenuExpanded = false
+                                                    showBackendConfigDialog = true
+                                                },
+                                                modifier = Modifier.testTag("menu_configure_backend")
+                                            )
                                         } else {
                                             fueroOptions.forEach { fuero ->
                                                 DropdownMenuItem(
@@ -1035,6 +1242,127 @@ fun ChatScreen(
             }
         }
     }
+
+    if (citationVerificationState != null) {
+        CitationVerificationDialog(
+            state = citationVerificationState,
+            onDismiss = onDismissCitationVerification,
+            onReportIssue = onReportCitationIssue,
+            onOpenUrl = { url ->
+                runCatching {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                }
+            }
+        )
+    }
+
+    if (taskDialogSeed != null) {
+        QuickChatTaskDialog(
+            initialTitle = taskDialogSeed.orEmpty(),
+            fuero = selectedFuero,
+            onDismiss = { taskDialogSeed = null },
+            onConfirm = { title, days ->
+                onCreateTaskFromChat(title, days, selectedFuero, "Plazo originado en Consulta ($selectedFuero)")
+                taskDialogSeed = null
+            }
+        )
+    }
+
+    if (showBackendConfigDialog) {
+        BackendUrlConfigDialog(
+            currentUrl = backendBaseUrl,
+            onDismiss = { showBackendConfigDialog = false },
+            onSave = { candidate ->
+                val result = onConfigureBackendUrl(candidate)
+                if (result.isSuccess) {
+                    showBackendConfigDialog = false
+                }
+                result
+            }
+        )
+    }
+}
+
+@Composable
+fun BackendUrlConfigDialog(
+    currentUrl: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Result<Unit>
+) {
+    val extra = MaterialTheme.lexiaColors
+    var urlInput by rememberSaveable(currentUrl) { mutableStateOf(currentUrl) }
+    var validationError by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp)
+            .widthIn(max = 520.dp),
+        containerColor = extra.paper,
+        titleContentColor = extra.text,
+        textContentColor = extra.text,
+        title = {
+            Text(
+                text = stringResource(R.string.chat_configure_backend),
+                style = MaterialTheme.typography.titleLarge
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "LexIAPY procesa las consultas jurídicas mediante FastAPI, autenticación Firebase, Gemini y PostgreSQL + pgvector.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = extra.muted
+                )
+                OutlinedTextField(
+                    value = urlInput,
+                    onValueChange = {
+                        urlInput = it
+                        validationError = null
+                    },
+                    label = { Text("URL base de FastAPI") },
+                    placeholder = { Text("https://api.tudominio.com") },
+                    singleLine = true,
+                    isError = validationError != null,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("backend_url_input")
+                )
+                if (!validationError.isNullOrBlank()) {
+                    Text(
+                        text = validationError.orEmpty(),
+                        color = extra.errorText,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val res = onSave(urlInput)
+                    if (res.isFailure) {
+                        validationError = res.exceptionOrNull()?.localizedMessage
+                            ?: "URL inválida."
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = extra.bronze,
+                    contentColor = extra.onBronze
+                ),
+                modifier = Modifier.testTag("save_backend_url_button")
+            ) {
+                Text("Guardar")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar", color = extra.muted)
+            }
+        }
+    )
 }
 
 @Composable
@@ -1183,7 +1511,11 @@ private fun AssistantMessageCard(
     ttsState: TtsPlaybackState,
     onToggleTts: () -> Unit,
     onCopy: () -> Unit,
-    onSaveCitation: () -> Unit
+    onSaveCitation: () -> Unit,
+    onVerifyCitations: () -> Unit,
+    onSaveAsDraft: () -> Unit,
+    onCreateTask: () -> Unit,
+    onShareText: () -> Unit
 ) {
     val extra = MaterialTheme.lexiaColors
     var showThinking by remember { mutableStateOf(false) }
@@ -1197,7 +1529,7 @@ private fun AssistantMessageCard(
             color = extra.assistantBubbleBg,
             shape = RoundedCornerShape(20.dp, 20.dp, 20.dp, 6.dp),
             border = BorderStroke(1.dp, extra.line),
-            modifier = Modifier.widthIn(max = 620.dp)
+            modifier = Modifier.widthIn(max = 640.dp)
         ) {
             Column(
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
@@ -1306,7 +1638,6 @@ private fun AssistantMessageCard(
 
                 HorizontalDivider(color = extra.line, thickness = 1.dp)
 
-                // Acciones del mensaje del asistente (solo iconos)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1316,7 +1647,7 @@ private fun AssistantMessageCard(
                         text = if (message.citations.isNotEmpty()) {
                             "Fuente: ${message.citations.first()}"
                         } else {
-                            "Orientación académica · Paraguay"
+                            "Orientación jurídica · Paraguay"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = extra.muted,
@@ -1325,7 +1656,49 @@ private fun AssistantMessageCard(
                         modifier = Modifier.weight(1f)
                     )
 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(
+                            onClick = onVerifyCitations,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("verify_citations_button_${message.id}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.FactCheck,
+                                contentDescription = "Verificar citas",
+                                tint = extra.bronze
+                            )
+                        }
+
+                        IconButton(
+                            onClick = onSaveAsDraft,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("save_draft_from_chat_${message.id}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.PostAdd,
+                                contentDescription = "Guardar como borrador",
+                                tint = extra.muted
+                            )
+                        }
+
+                        IconButton(
+                            onClick = onCreateTask,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("create_task_from_chat_${message.id}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.EventAvailable,
+                                contentDescription = "Crear plazo o tarea",
+                                tint = extra.muted
+                            )
+                        }
+
                         IconButton(
                             onClick = onToggleTts,
                             modifier = Modifier
@@ -1374,11 +1747,185 @@ private fun AssistantMessageCard(
                                 tint = extra.muted
                             )
                         }
+
+                        IconButton(
+                            onClick = onShareText,
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Share,
+                                contentDescription = "Exportar / Compartir",
+                                tint = extra.muted
+                            )
+                        }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun CitationVerificationDialog(
+    state: CitationVerificationDialogState,
+    onDismiss: () -> Unit,
+    onReportIssue: (VerifiedCitationItem, String) -> Unit,
+    onOpenUrl: (String) -> Unit
+) {
+    val extra = MaterialTheme.lexiaColors
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = extra.paper,
+        titleContentColor = extra.text,
+        textContentColor = extra.text,
+        title = {
+            Text(
+                text = "Auditoría y Verificación de Citas",
+                style = MaterialTheme.typography.titleLarge
+            )
+        },
+        text = {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(state.items) { item ->
+                    val (badgeBg, badgeText) = when (item.status) {
+                        CitationVerificationStatus.VERIFICADA_CORPUS,
+                        CitationVerificationStatus.RESPALDO_WEB_OFICIAL -> extra.successBg to extra.successText
+                        CitationVerificationStatus.NORMA_CON_REFORMA -> extra.warningBg to extra.warningText
+                        CitationVerificationStatus.REQUIERE_VERIFICACION -> extra.errorBg to extra.errorText
+                    }
+                    Surface(
+                        color = extra.ivory,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, extra.line),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = item.detectedReference,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = extra.text,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Surface(color = badgeBg, shape = CircleShape) {
+                                    Text(
+                                        text = item.status.label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = badgeText,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "${item.matchedDocumentTitle} · Vigencia: ${item.vigenciaStatus}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = extra.bronze
+                            )
+                            Text(
+                                text = item.excerpt,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = extra.muted,
+                                maxLines = 4,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = item.diagnosticNote,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = extra.text
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                TextButton(onClick = { onReportIssue(item, "Cita incompleta o dudosa") }) {
+                                    Icon(Icons.Outlined.Flag, contentDescription = null, modifier = Modifier.size(15.dp), tint = extra.errorText)
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Reportar", color = extra.errorText)
+                                }
+                                if (item.officialUrl.startsWith("http")) {
+                                    TextButton(onClick = { onOpenUrl(item.officialUrl) }) {
+                                        Icon(Icons.Outlined.OpenInBrowser, contentDescription = null, modifier = Modifier.size(15.dp), tint = extra.bronze)
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Fuente oficial", color = extra.bronze)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(containerColor = extra.bronze, contentColor = extra.onBronze)
+            ) {
+                Text("Cerrar")
+            }
+        }
+    )
+}
+
+@Composable
+private fun QuickChatTaskDialog(
+    initialTitle: String,
+    fuero: String,
+    onDismiss: () -> Unit,
+    onConfirm: (title: String, days: Int) -> Unit
+) {
+    val extra = MaterialTheme.lexiaColors
+    var title by remember { mutableStateOf(initialTitle) }
+    var daysText by remember { mutableStateOf("5") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = extra.paper,
+        titleContentColor = extra.text,
+        textContentColor = extra.text,
+        title = { Text("Crear plazo o tarea ($fuero)") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Descripción del plazo / tarea") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = daysText,
+                    onValueChange = { daysText = it.filter(Char::isDigit).take(4) },
+                    label = { Text("Días hábiles judiciales en Paraguay") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onConfirm(title, daysText.toIntOrNull()?.coerceIn(1, 3650) ?: 5)
+                },
+                enabled = title.isNotBlank(),
+                colors = ButtonDefaults.buttonColors(containerColor = extra.bronze, contentColor = extra.onBronze)
+            ) {
+                Text("Guardar plazo")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancelar", color = extra.muted) }
+        }
+    )
 }
 
 @Composable

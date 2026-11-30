@@ -1,0 +1,323 @@
+DOCUMENTO 1
+LEXIAPY CHAT - DISEÑO DEL COPILOTO JURÍDICO LEGALTECH
+Formato de texto para Google AI Studio (TXT)
+
+NOTA DE CONVERSIÓN
+Este archivo conserva por separado el contenido del primer documento fuente. Se reorganizaron los saltos de línea y las tablas para facilitar su lectura por un modelo de IA. No se incorporaron normas, hechos ni conclusiones jurídicas nuevas.
+
+============================================================
+1. SOLICITUD Y OBJETIVO ORIGINAL
+============================================================
+
+Estoy creando una aplicación de Chat de Inteligencia Artificial (LexIAPY Chat) y necesito que logre priorizar y resolver:
+
+1) Productividad del abogado.
+2) Investigación jurídica con IA (legislación y normativa paraguaya).
+3) Gestión del despacho.
+4) Captación de clientes.
+
+Luego necesito definir qué funciones debe tener un Chat de Inteligencia Artificial en una aplicación Legaltech en Paraguay. También se solicita investigar qué debe saber, conocer, investigar y cómo debe responder y actuar como un Copilot Jurídico LegalTech para abogados y estudios jurídicos.
+
+Capacidades solicitadas en la idea original:
+- Responder consultas legales con citas verificables de leyes, jurisprudencia y doctrina.
+- Buscar, resumir y comparar legislación, sentencias y precedentes relevantes.
+- Generar y revisar contratos, demandas, escritos, poderes y documentos legales.
+- Analizar riesgos contractuales, cláusulas críticas y posibles contingencias.
+- Gestionar expedientes, actuaciones, evidencias, clientes y plazos procesales.
+- Calcular vencimientos judiciales y generar alertas automáticas.
+- Utilizar RAG jurídico sobre bases documentales internas y fuentes oficiales.
+- Incluir fundamentos legales, referencias y recomendaciones prácticas en cada respuesta.
+- Mantener confidencialidad, trazabilidad, cumplimiento normativo y enfoque profesional para abogados.
+- Realizar búsqueda semántica en legislación, jurisprudencia y doctrina.
+- Comparar criterios judiciales e identificar precedentes relevantes.
+- Detectar normas vigentes y derogadas.
+- Elaborar resúmenes argumentativos y citas automáticas de fuentes.
+- Mantener trazabilidad de cada respuesta y relacionar un caso con otros similares.
+- Tomar como referencia las mejores aplicaciones internacionales para adaptar sus capacidades al ejercicio profesional en Paraguay.
+
+La propuesta del documento es convertir LexIAPY Chat en un Copilot Jurídico que reduzca horas de trabajo del abogado y produzca respuestas verificables, no en un chatbot jurídico genérico.
+
+============================================================
+2. PRIORIZACIÓN ESTRATÉGICA
+============================================================
+
+Prioridad 1 - Productividad del abogado
+Por qué va primero: genera valor inmediato y diario; resume, redacta, revisa y organiza el trabajo jurídico.
+Primer entregable: chat con RAG sobre documentos del estudio, plantillas y borradores revisables.
+
+Prioridad 2 - Investigación jurídica con IA
+Por qué va segunda: diferencia a LexIAPY frente a ChatGPT mediante legislación y jurisprudencia paraguaya con citas verificables.
+Primer entregable: búsqueda semántica sobre BACN/CSJ y respuestas con enlaces y extractos.
+
+Prioridad 3 - Gestión del despacho
+Por qué va tercera: estructura expedientes, plazos, clientes, tareas y evidencias.
+Primer entregable: expediente, calendario procesal y alertas.
+
+Prioridad 4 - Captación de clientes
+Por qué va cuarta: escala el negocio una vez que la herramienta sea confiable.
+Primer entregable: web pública, diagnóstico inicial y derivación a consulta.
+
+La investigación jurídica no debe ir antes de la productividad porque un abogado adoptará primero una herramienta que le devuelva tiempo: resumir expedientes, preparar borradores y revisar contratos. Sin embargo, la investigación debe estar integrada desde el día uno porque da credibilidad profesional a las respuestas.
+
+============================================================
+3. QUÉ DEBE HACER EL CHAT
+============================================================
+
+LexIAPY Chat debe funcionar como un asistente jurídico con memoria del caso, capaz de pasar de una pregunta a un entregable revisable.
+
+Capacidades esenciales:
+
+1) Consulta jurídica conversacional. El abogado pregunta en lenguaje natural. Ejemplo: “¿Qué requisitos y riesgos tiene un contrato de arrendamiento comercial en Paraguay?”.
+
+2) Respuesta fundamentada. Cada afirmación relevante debe mostrar norma, artículo, sentencia, doctrina o documento interno con enlace y extracto.
+
+3) Investigación semántica. Buscar por concepto, hecho, parte, materia, juzgado, fecha, disposición citada o similitud factual, no solo por palabras clave.
+
+4) Resumen y comparación. Resumir leyes, decretos, resoluciones, contratos, demandas, pruebas y expedientes; comparar dos versiones o criterios judiciales.
+
+5) Detección de vigencia. Identificar si una norma está vigente, modificada o derogada, o si una sentencia fue revocada, aclarada o superada.
+
+6) Redacción asistida. Preparar contratos, poderes, demandas, contestaciones, escritos, cartas, memorandos y cláusulas, siempre como borrador para revisión humana.
+
+7) Revisión de documentos. Detectar cláusulas riesgosas, obligaciones, plazos, penalidades, jurisdicción, indemnizaciones, garantías, confidencialidad, resolución y vacíos.
+
+8) Análisis de caso. Extraer hechos, partes, pretensiones, defensas, pruebas, causas de acción, riesgos y próximos pasos.
+
+9) Caso análogo. Relacionar el caso actual con precedentes y documentos internos similares, explicando coincidencias y diferencias.
+
+10) Trazabilidad. Conservar pregunta, fuentes usadas, versión del documento, usuario, fecha, ediciones y aprobación del abogado.
+
+El documento utiliza como referencias internacionales a Harvey, Lexis+ AI y CoCounsel: Harvey se presenta como una herramienta de investigación, redacción y revisión con resultados listos para revisión y citas vinculadas a la fuente; Lexis+ AI ofrece investigación conversacional, redacción y verificación de citas; CoCounsel organiza el trabajo en investigación, revisión, resumen y redacción. Véanse las referencias [1], [2] y [3].
+
+============================================================
+4. FUENTES PARAGUAYAS OBLIGATORIAS
+============================================================
+
+El núcleo diferencial de LexIAPY debe ser un índice jurídico paraguayo confiable y actualizado.
+
+BACN
+Uso en LexIAPY: leyes, decretos, resoluciones y publicaciones oficiales; base para detectar texto vigente y fuente oficial. Referencia [4].
+
+Base de Legislación de la CSJ
+Uso en LexIAPY: leyes y decretos desde 1869, publicados en Gaceta Oficial, con asociación a su fuente. Referencias [5] y [6].
+
+Base de Jurisprudencia de la CSJ
+Uso en LexIAPY: resoluciones de las Salas desde 1995, sistematizadas e indizadas, con búsqueda simple/avanzada y normativa relacionada. Referencias [7] y [8].
+
+Consulta de casos del Poder Judicial
+Uso en LexIAPY: fallos, reglamentaciones y producción de juzgados para contexto procesal y trazabilidad. Referencia [9].
+
+Gaceta Oficial
+Uso en LexIAPY: fuente primaria de publicación y control de vigencia. Referencia [5].
+
+Bases internas del estudio
+Uso en LexIAPY: contratos, precedentes propios, plantillas, dictámenes, expedientes y base de conocimiento del despacho.
+
+Regla de diseño: ninguna respuesta jurídica debe basarse únicamente en el modelo de IA. El modelo debe recuperar documentos oficiales o internos y citarlos. Si no hay fuente suficiente, debe decirlo y proponer una estrategia de investigación.
+
+============================================================
+5. ARQUITECTURA RAG JURÍDICA
+============================================================
+
+La arquitectura recomendada es RAG híbrido + verificación + control humano.
+
+1) Ingesta documental: BACN, CSJ, Gaceta Oficial, PDFs del estudio, contratos, expedientes y plantillas.
+
+2) Extracción estructurada: tipo de documento, número, fecha, órgano, materia, artículos, partes, resultado, citas, estado de vigencia y metadatos.
+
+3) Indexación híbrida: búsqueda semántica por embeddings más búsqueda léxica por palabras exactas, números de artículo, expediente, carátula y fechas.
+
+4) Recuperación con filtros: jurisdicción, materia, fecha, órgano, vigencia, tipo de fuente y confidencialidad.
+
+5) Generación controlada: el modelo redacta exclusivamente sobre fragmentos recuperados, con citas obligatorias.
+
+6) Verificación posterior: comprobar que cada cita exista, que el artículo citado diga lo afirmado y marcar afirmaciones sin soporte.
+
+7) Revisión humana: el abogado aprueba, corrige o rechaza; esa retroalimentación mejora plantillas, prompts y recuperación de información.
+
+La investigación académica y la práctica de proveedores coinciden en que las alucinaciones no desaparecen por usar IA. Incluso herramientas legales especializadas pueden producir errores, por lo que la verificación independiente de citas y precedentes sigue siendo esencial. Referencias [10], [11] y [12].
+
+============================================================
+6. RESPUESTA MODELO
+============================================================
+
+Consulta de ejemplo: “¿Puede el arrendador resolver unilateralmente un contrato de arrendamiento comercial por falta de pago?”.
+
+LexIAPY debería devolver:
+
+- Respuesta breve: conclusión condicionada, no una opinión definitiva.
+- Hechos requeridos: contrato, mora, intimación, plazo, cláusula resolutoria, notificación y antecedentes.
+- Fundamento normativo: artículos pertinentes del Código Civil y normas especiales, con texto y enlace.
+- Jurisprudencia: fallos relevantes de la CSJ, con carátula, fecha, órgano, ratio decidendi y enlace.
+- Análisis de riesgo: probabilidad de éxito, pruebas faltantes, defensas previsibles y alternativas.
+- Borrador accionable: intimación, demanda, cláusula contractual o email al cliente.
+- Trazabilidad: enlaces, extractos, fecha de consulta, versión de la base y responsable de la revisión.
+- Advertencia profesional: “Borrador preliminar sujeto a revisión letrada; no constituye asesoramiento definitivo”.
+
+============================================================
+7. FUNCIONES POR PRIORIDAD
+============================================================
+
+7.1. Productividad del abogado
+Esta es la capa que debe lanzarse primero.
+- Chat privado por materia, cliente, expediente y proyecto.
+- Carga de PDF, Word, imágenes, correos, audios y enlaces.
+- Resumen ejecutivo de contratos, expedientes y sentencias.
+- Extracción de partes, fechas, obligaciones, montos, plazos y riesgos.
+- Comparación de dos contratos o versiones, con cambios y riesgos marcados.
+- Generación de borradores desde plantillas del estudio.
+- Revisión de cláusulas con nivel de riesgo: bajo, medio, alto y crítico.
+- Borrador de emails, memorandos, informes y estrategias.
+- Biblioteca de precedentes internos y plantillas reutilizables.
+- Control de versiones y aprobación final por abogado.
+
+7.2. Investigación jurídica paraguaya
+- Pregunta en lenguaje natural sobre legislación, jurisprudencia y doctrina.
+- Respuesta con citas clicables y extractos textuales.
+- Búsqueda semántica y por filtros: materia, fecha, órgano, tipo de norma y estado.
+- Comparación de criterios judiciales y evolución jurisprudencial.
+- Identificación de precedentes análogos por hechos y cuestión jurídica.
+- Detección de normas derogadas, modificadas o de vigencia dudosa.
+- Alerta cuando una cita carece de verificación o está desactualizada.
+- Mapa normativo: ley principal, decretos reglamentarios, modificatorias y jurisprudencia relacionada.
+- Memoria de investigación: guardar consultas, fuentes y conclusiones por expediente.
+
+7.3. Gestión del despacho
+- Expediente digital por cliente, materia, juzgado, carátula y estado.
+- Línea de tiempo de actuaciones, audiencias, resoluciones y presentaciones.
+- Carga y clasificación de evidencias, con OCR y búsqueda dentro de documentos.
+- Cálculo de plazos procesales y administrativos con reglas configurables.
+- Alertas automáticas por vencimiento, audiencia, traslado, recurso y presentación.
+- Asignación de tareas, responsables, prioridad y estado.
+- Generación de carátulas, minutas, cronogramas y resúmenes de expediente.
+- Control de conflictos de interés y permisos por usuario.
+- Integración futura con Google Calendar, Outlook, WhatsApp Business y correo.
+
+7.4. Captación de clientes
+Debe abordarse solo después de que el producto sea confiable.
+- Formulario de diagnóstico inicial por área: laboral, civil, comercial, familia, penal, tributario, etc.
+- Chat público limitado que oriente, pero no dé asesoramiento definitivo ni garantice resultados.
+- Clasificación automática del caso, urgencia y área probable.
+- Generación de resumen para el abogado antes de la consulta.
+- Agendamiento de consulta y seguimiento.
+- Generación de propuestas, presupuestos y cartas de compromiso.
+- Contenido jurídico educativo con fuentes verificables para SEO y redes.
+- CRM simple: lead, origen, estado, responsable, consulta y conversión.
+
+============================================================
+8. BENCHMARKS INTERNACIONALES
+============================================================
+
+Harvey
+Qué copiar: agentes por flujo de trabajo, investigación, redacción, revisión contractual, due diligence y trazabilidad con citas. Referencias [1], [13] y [14].
+Qué adaptar a Paraguay: agentes adaptados a derecho paraguayo, español, prácticas locales y fuentes públicas nacionales.
+
+Lexis+ AI / Protégé
+Qué copiar: investigación conversacional, respuestas con citas verificables, análisis documental y señales de riesgo de autoridad. Referencias [15], [2], [16] y [17].
+Qué adaptar a Paraguay: reemplazar Shepard’s por un verificador propio de vigencia y relación entre normas y fallos paraguayos.
+
+CoCounsel
+Qué copiar: separación clara entre investigar, revisar, resumir y redactar; lectura palabra por palabra de documentos. Referencia [3].
+Qué adaptar a Paraguay: flujos para expedientes, contratos, poderes, demandas y diligencias locales.
+
+Docassemble
+Qué copiar: formularios guiados y generación documental controlada. Referencia [18].
+Qué adaptar a Paraguay: formularios paraguayos para poderes, contratos, demandas y escritos con validación de datos.
+
+Lección destacada: los mejores productos no venden “IA que responde derecho”; venden flujos completos con fuentes, control humano y entregables. Harvey enfatiza que cada afirmación esté respaldada por una cita y que cada paso quede registrado; Lexis destaca la verificación de citas; CoCounsel separa habilidades de investigación, revisión, resumen y redacción. Referencias [3], [16] y [1].
+
+============================================================
+9. REGLAS DE SEGURIDAD
+============================================================
+
+- Confidencialidad: cifrado en tránsito y reposo, aislamiento por estudio, control de acceso por rol y registro de accesos.
+- No entrenar con datos de clientes sin consentimiento expreso y base contractual clara.
+- Retención configurable: el estudio debe poder borrar documentos, conversaciones e índices.
+- Separación de datos: un cliente no debe poder recuperar información de otro cliente.
+- Trazabilidad: guardar quién preguntó, qué fuentes se usaron, qué versión se generó y quién aprobó.
+- Control de alucinaciones: citas obligatorias, verificación de existencia, extracto textual y bloqueo de respuestas sin fuente suficiente.
+- Límites profesionales: el sistema asiste al abogado; no sustituye el juicio profesional ni emite garantías de resultado.
+- Auditoría: registros de consultas, exportaciones, ediciones y documentos compartidos.
+
+============================================================
+10. MVP RECOMENDADO
+============================================================
+
+Construir primero un MVP de 90 días con este alcance:
+
+1) Chat privado con carga de documentos y RAG interno.
+2) Resumen de contratos, demandas, sentencias y expedientes.
+3) Búsqueda semántica sobre BACN, legislación CSJ y jurisprudencia CSJ.
+4) Respuestas con citas verificables, enlaces y extractos.
+5) Generación de borradores desde 10 plantillas iniciales.
+6) Revisión de contratos con cláusulas críticas y riesgos.
+7) Expediente básico, cronología y alertas de vencimientos.
+8) Panel de trazabilidad por consulta y documento.
+
+No lanzar primero captación de clientes ni predicción de resultados judiciales. Lanzar primero un producto que el abogado use todos los días, confíe en sus fuentes y pueda corregir fácilmente.
+
+============================================================
+11. DIFERENCIADOR DE LEXIAPY
+============================================================
+
+Propuesta:
+“LexIAPY Chat: el Copilot Jurídico paraguayo que investiga, redacta, revisa y gestiona con fuentes verificables”.
+
+Su ventaja no es “tener IA”, sino ofrecer:
+- Derecho paraguayo indexado y actualizado.
+- Citas verificables con enlace a fuente oficial.
+- RAG sobre documentos confidenciales del estudio.
+- Borradores jurídicos listos para revisión humana.
+- Gestión de expedientes y plazos.
+- Trazabilidad total y confidencialidad por defecto.
+- Flujo completo: consulta, investigación, análisis, redacción, revisión y entrega.
+
+La investigación jurídica con IA debe ser un copiloto con evidencia, no un oráculo. Ese es el estándar que deben seguir Harvey, Lexis+ AI y CoCounsel, y el estándar que LexIAPY debe superar en el contexto paraguayo. Referencias [16], [1] y [3].
+
+============================================================
+12. REFERENCIAS Y ENLACES DEL DOCUMENTO ORIGINAL
+============================================================
+
+[1] https://www.harvey.ai/platform/agents
+[2] https://help.lexisnexis.com/Flare/lexisplusai/US/en_US/Content/FAQ/whatisAI.htm
+[3] https://help.casetext.com/en/articles/7874505-how-does-cocounsel-work
+[4] https://www.bacn.gov.py/buscar/buscar?s=sentencia
+[5] https://www.pj.gov.py/notas/11051-base-de-datos-de-la-legislacion-paraguaya-disponible-en-el-sitio-web-del-poder-judicial
+[6] https://www.pj.gov.py/notas/17040-normativa-y-decretos-destacados
+[7] https://www.pj.gov.py/notas/23994-disponible-base-de-datos-de-jurisprudencia-en-sitio-web-del-poder-judicial
+[8] https://www.pj.gov.py/contenido/2753-base-de-jurisprudencia-de-la-corte-suprema-de-justicia/2753
+[9] https://www.pj.gov.py/notas/6373-consulta-de-casos-puede-realizarse-desde-la-web-del-poder-judicial
+[10] https://arxiv.org/abs/2405.20362
+[11] https://reglab.stanford.edu/publications/hallucination-free-assessing-the-reliability-of-leading-ai-legal-research-tools/
+[12] https://www.thomsonreuters.com/en-us/posts/wp-content/uploads/sites/20/2026/01/Hallucinations-Report-2026_FINAL.pdf
+[13] https://www.harvey.ai/platform
+[14] https://help.harvey.ai/articles/harvey-faq
+[15] https://www.lexisnexis.com/en-us/products/lexis-plus.page
+[16] https://www.lexisnexis.com/en-us/products/lexis-plus-protege/legal-research.page
+[17] https://www.lexisnexis.com/en-us
+[18] https://arxiv.org/abs/2312.09198
+[19] https://arxiv.org/abs/2306.16092
+[20] https://pj.gov.py/notas/23977-disponible-base-de-datos-de-jurisprudencia-en-sitio-web-del-poder-judicial
+[21] https://www.pj.gov.py/notas/10393-servicios-disponibles-en-el-sitio-web
+[22] https://www.pj.gov.py/ebook/libros_files/revista-juridica-2023-02.pdf
+[23] https://www.pj.gov.py/notas/16207-normativa-relevante
+[24] https://arxiv.org/html/2608.14210v1
+[25] https://www.pj.gov.py/notas/17550-normativa-resaltante
+[26] https://www.pj.gov.py/notas/15113-nueva-version-del-sistema-de-busqueda-de-jurisprudencia
+[27] https://jurnal.unej.ac.id/index.php/IJLS/article/view/21787
+[28] https://pti.org.ua/ndipzir/en/article/view/1418
+[29] https://www.revistaft.com/ft/article/view/3211
+[30] https://lida.hse.ru/article/view/38943
+[31] https://arxiv.org/abs/2502.17638
+[32] https://arxiv.org/abs/2502.17943
+[33] https://www.harvey.ai/solutions/law-firms
+[34] https://arxiv.org/ftp/arxiv/papers/2308/2308.05502.pdf
+[35] https://www.harvey.ai/blog/ai-for-legal-research-guide
+[36] https://arxiv.org/abs/2309.11325
+[37] https://help.harvey.ai/topics/assistant
+[38] https://www.lexisnexis.com/en-us/solutions/ai.page
+[39] https://www.lexisnexis.com/en-int/artificial-intelligence
+[40] https://www.lexisnexis.com/en-au/products/lexis-plus-protege
+[41] https://www.lexisnexis.com/en-us/products/lexis-plus-protege/general-ai.page
+
+FIN DEL DOCUMENTO 1

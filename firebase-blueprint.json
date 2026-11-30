@@ -15,6 +15,7 @@
         },
         "lastPreview": { "type": "string", "description": "Último extracto del intercambio" },
         "messageCount": { "type": "integer", "description": "Cantidad de mensajes en el hilo" },
+        "caseId": { "type": "string", "description": "ID opcional del expediente vinculado" },
         "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp de servidor al crear" },
         "updatedAt": { "type": "string", "format": "date-time", "description": "Timestamp de servidor al actualizar" }
       },
@@ -66,10 +67,132 @@
         "chunkCount": { "type": "integer" },
         "charCount": { "type": "integer" },
         "summary": { "type": "string" },
+        "caseId": { "type": "string" },
+        "confidentiality": { "type": "string", "enum": ["ESTANDAR", "CONFIDENCIAL", "RESERVADO"] },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "title", "fuero", "sourceType", "chunkCount", "charCount", "summary", "createdAt", "updatedAt"]
+    },
+    "LegalCaseRecord": {
+      "title": "LegalCaseRecord",
+      "description": "Expediente jurídico digital con memoria de caso y nivel de confidencialidad",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "caratula": { "type": "string" },
+        "clientName": { "type": "string" },
+        "counterparty": { "type": "string" },
+        "court": { "type": "string" },
+        "caseNumber": { "type": "string" },
+        "fuero": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVO", "EN_TRAMITE", "PROBATORIA", "PARA_SENTENCIA", "ARCHIVADO"] },
+        "confidentiality": { "type": "string", "enum": ["ESTANDAR", "CONFIDENCIAL", "RESERVADO"] },
+        "factsSummary": { "type": "string" },
+        "claims": { "type": "string" },
+        "defenses": { "type": "string" },
+        "evidenceNotes": { "type": "string" },
+        "conflictCheckNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "caratula", "clientName", "counterparty", "court", "caseNumber", "fuero", "status", "confidentiality", "factsSummary", "claims", "defenses", "evidenceNotes", "conflictCheckNote", "createdAt", "updatedAt"]
+    },
+    "CaseActionRecord": {
+      "title": "CaseActionRecord",
+      "description": "Actuación o hito procesal dentro de la línea de tiempo de un expediente",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "caseId": { "type": "string" },
+        "actionType": { "type": "string", "enum": ["ACTUACION", "ESCRITO", "AUDIENCIA", "NOTIFICACION", "RESOLUCION"] },
+        "title": { "type": "string" },
+        "notes": { "type": "string" },
+        "actionDateLabel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "caseId", "actionType", "title", "notes", "actionDateLabel", "createdAt", "updatedAt"]
+    },
+    "LegalDraftRecord": {
+      "title": "LegalDraftRecord",
+      "description": "Borrador jurídico versionado con flujo de revisión y aprobación humana",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "caseId": { "type": "string" },
+        "templateKey": { "type": "string" },
+        "title": { "type": "string" },
+        "fuero": { "type": "string" },
+        "content": { "type": "string" },
+        "status": { "type": "string", "enum": ["BORRADOR", "EN_REVISION", "APROBADO"] },
+        "version": { "type": "integer" },
+        "sourcesSummary": { "type": "string" },
+        "reviewNotes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "templateKey", "title", "fuero", "content", "status", "version", "sourcesSummary", "reviewNotes", "createdAt", "updatedAt"]
+    },
+    "LegalTaskRecord": {
+      "title": "LegalTaskRecord",
+      "description": "Plazo procesal, tarea o audiencia del despacho con cálculo paraguayo",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "caseId": { "type": "string" },
+        "title": { "type": "string" },
+        "taskType": { "type": "string", "enum": ["PLAZO", "TAREA", "AUDIENCIA"] },
+        "ruleName": { "type": "string" },
+        "baseDateEpochMs": { "type": "integer" },
+        "dueDateEpochMs": { "type": "integer" },
+        "businessDays": { "type": "integer" },
+        "urgency": { "type": "string", "enum": ["CRITICA", "ALTA", "MEDIA", "BAJA"] },
+        "completed": { "type": "boolean" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "taskType", "ruleName", "baseDateEpochMs", "dueDateEpochMs", "businessDays", "urgency", "completed", "notes", "createdAt", "updatedAt"]
+    },
+    "AuditLogRecord": {
+      "title": "AuditLogRecord",
+      "description": "Bitácora de auditoría, trazabilidad de citas, aprobaciones y borrados",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "actionType": {
+          "type": "string",
+          "enum": ["CONSULTA_RAG", "VERIFICACION_CITA", "REPORTE_CITA", "BORRADOR_GENERADO", "BORRADOR_APROBADO", "ANALISIS_CONTRATO", "COMPARACION_DOC", "AUDIENCIA_PREP", "EXPORTACION", "ELIMINACION_DATOS", "EXPEDIENTE", "CAPTACION"]
+        },
+        "summary": { "type": "string" },
+        "details": { "type": "string" },
+        "sourceRefs": { "type": "string" },
+        "targetId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "actionType", "summary", "details", "sourceRefs", "createdAt", "updatedAt"]
+    },
+    "ClientLeadRecord": {
+      "title": "ClientLeadRecord",
+      "description": "Registro de captación inicial de cliente y triaje preliminar",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "clientName": { "type": "string" },
+        "contactInfo": { "type": "string" },
+        "legalArea": { "type": "string" },
+        "description": { "type": "string" },
+        "urgency": { "type": "string", "enum": ["URGENTE", "NORMAL", "CONSULTIVA"] },
+        "aiSummary": { "type": "string" },
+        "aiGuidance": { "type": "string" },
+        "status": { "type": "string", "enum": ["NUEVO", "DIAGNOSTICADO", "AGENDADO", "CONVERTIDO", "DESCARTADO"] },
+        "linkedCaseId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "clientName", "contactInfo", "legalArea", "description", "urgency", "aiSummary", "aiGuidance", "status", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -88,6 +211,30 @@
     "/users/{userId}/customDocuments/{documentId}": {
       "schema": { "$ref": "#/entities/CustomDocumentRecord" },
       "description": "Metadatos de documentos jurídicos indexados en el motor vectorial"
+    },
+    "/users/{userId}/cases/{caseId}": {
+      "schema": { "$ref": "#/entities/LegalCaseRecord" },
+      "description": "Expedientes digitales del despacho"
+    },
+    "/users/{userId}/cases/{caseId}/actions/{actionId}": {
+      "schema": { "$ref": "#/entities/CaseActionRecord" },
+      "description": "Actuaciones y línea de tiempo procesal por expediente"
+    },
+    "/users/{userId}/legalDrafts/{draftId}": {
+      "schema": { "$ref": "#/entities/LegalDraftRecord" },
+      "description": "Borradores jurídicos versionados con aprobación humana"
+    },
+    "/users/{userId}/legalTasks/{taskId}": {
+      "schema": { "$ref": "#/entities/LegalTaskRecord" },
+      "description": "Plazos procesales, tareas y audiencias"
+    },
+    "/users/{userId}/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLogRecord" },
+      "description": "Auditoría de consultas, verificaciones y eventos de seguridad"
+    },
+    "/users/{userId}/clientLeads/{leadId}": {
+      "schema": { "$ref": "#/entities/ClientLeadRecord" },
+      "description": "Captación inicial y triaje de potenciales clientes"
     }
   }
 }

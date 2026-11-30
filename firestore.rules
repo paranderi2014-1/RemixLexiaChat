@@ -35,6 +35,7 @@ service cloud.firestore {
              data.mode in ['SEARCH_GROUNDING', 'HIGH_THINKING'] &&
              data.lastPreview is string && data.lastPreview.size() <= 300 &&
              data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 10000 &&
+             (!('caseId' in data) || (data.caseId is string && data.caseId.size() <= 128)) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -72,6 +73,100 @@ service cloud.firestore {
              data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 500 &&
              data.charCount is int && data.charCount >= 1 && data.charCount <= 2000000 &&
              data.summary is string && data.summary.size() <= 1000 &&
+             (!('caseId' in data) || (data.caseId is string && data.caseId.size() <= 128)) &&
+             (!('confidentiality' in data) || data.confidentiality in ['ESTANDAR', 'CONFIDENCIAL', 'RESERVADO']) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLegalCase(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.caratula is string && data.caratula.size() >= 1 && data.caratula.size() <= 200 &&
+             data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 140 &&
+             data.counterparty is string && data.counterparty.size() <= 140 &&
+             data.court is string && data.court.size() <= 140 &&
+             data.caseNumber is string && data.caseNumber.size() <= 80 &&
+             data.fuero is string && data.fuero.size() >= 1 && data.fuero.size() <= 60 &&
+             data.status in ['ACTIVO', 'EN_TRAMITE', 'PROBATORIA', 'PARA_SENTENCIA', 'ARCHIVADO'] &&
+             data.confidentiality in ['ESTANDAR', 'CONFIDENCIAL', 'RESERVADO'] &&
+             data.factsSummary is string && data.factsSummary.size() <= 8000 &&
+             data.claims is string && data.claims.size() <= 4000 &&
+             data.defenses is string && data.defenses.size() <= 4000 &&
+             data.evidenceNotes is string && data.evidenceNotes.size() <= 4000 &&
+             data.conflictCheckNote is string && data.conflictCheckNote.size() <= 500 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCaseAction(data, userId, caseId) {
+      return data.userId is string && data.userId == userId &&
+             data.caseId is string && data.caseId == caseId &&
+             data.actionType in ['ACTUACION', 'ESCRITO', 'AUDIENCIA', 'NOTIFICACION', 'RESOLUCION'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 180 &&
+             data.notes is string && data.notes.size() <= 4000 &&
+             data.actionDateLabel is string && data.actionDateLabel.size() >= 1 && data.actionDateLabel.size() <= 40 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLegalDraft(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             (!('caseId' in data) || (data.caseId is string && data.caseId.size() <= 128)) &&
+             data.templateKey is string && data.templateKey.size() >= 1 && data.templateKey.size() <= 80 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 180 &&
+             data.fuero is string && data.fuero.size() >= 1 && data.fuero.size() <= 60 &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 30000 &&
+             data.status in ['BORRADOR', 'EN_REVISION', 'APROBADO'] &&
+             data.version is int && data.version >= 1 && data.version <= 500 &&
+             data.sourcesSummary is string && data.sourcesSummary.size() <= 3000 &&
+             data.reviewNotes is string && data.reviewNotes.size() <= 2000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLegalTask(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             (!('caseId' in data) || (data.caseId is string && data.caseId.size() <= 128)) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 180 &&
+             data.taskType in ['PLAZO', 'TAREA', 'AUDIENCIA'] &&
+             data.ruleName is string && data.ruleName.size() <= 120 &&
+             data.baseDateEpochMs is int && data.baseDateEpochMs >= 0 &&
+             data.dueDateEpochMs is int && data.dueDateEpochMs >= 0 &&
+             data.businessDays is int && data.businessDays >= 0 && data.businessDays <= 3650 &&
+             data.urgency in ['CRITICA', 'ALTA', 'MEDIA', 'BAJA'] &&
+             data.completed is bool &&
+             data.notes is string && data.notes.size() <= 2000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAuditLog(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.actionType in [
+               'CONSULTA_RAG', 'VERIFICACION_CITA', 'REPORTE_CITA',
+               'BORRADOR_GENERADO', 'BORRADOR_APROBADO', 'ANALISIS_CONTRATO',
+               'COMPARACION_DOC', 'AUDIENCIA_PREP', 'EXPORTACION',
+               'ELIMINACION_DATOS', 'EXPEDIENTE', 'CAPTACION'
+             ] &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 240 &&
+             data.details is string && data.details.size() <= 2000 &&
+             data.sourceRefs is string && data.sourceRefs.size() <= 1500 &&
+             (!('targetId' in data) || (data.targetId is string && data.targetId.size() <= 128)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidClientLead(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 140 &&
+             data.contactInfo is string && data.contactInfo.size() <= 140 &&
+             data.legalArea is string && data.legalArea.size() >= 1 && data.legalArea.size() <= 60 &&
+             data.description is string && data.description.size() >= 1 && data.description.size() <= 6000 &&
+             data.urgency in ['URGENTE', 'NORMAL', 'CONSULTIVA'] &&
+             data.aiSummary is string && data.aiSummary.size() <= 4000 &&
+             data.aiGuidance is string && data.aiGuidance.size() <= 4000 &&
+             data.status in ['NUEVO', 'DIAGNOSTICADO', 'AGENDADO', 'CONVERTIDO', 'DESCARTADO'] &&
+             (!('linkedCaseId' in data) || (data.linkedCaseId is string && data.linkedCaseId.size() <= 128)) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -86,7 +181,7 @@ service cloud.firestore {
         allow create: if isOwner(userId) &&
                          isValidId(conversationId) &&
                          incoming().keys().hasAll(['userId', 'title', 'fuero', 'mode', 'lastPreview', 'messageCount', 'createdAt', 'updatedAt']) &&
-                         incoming().keys().hasOnly(['userId', 'title', 'fuero', 'mode', 'lastPreview', 'messageCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'fuero', 'mode', 'lastPreview', 'messageCount', 'caseId', 'createdAt', 'updatedAt']) &&
                          isValidConversation(incoming(), userId);
 
         allow update: if isOwner(userId) &&
@@ -94,7 +189,7 @@ service cloud.firestore {
                          incoming().userId == existing().userId &&
                          incoming().createdAt == existing().createdAt &&
                          isValidConversation(incoming(), userId) &&
-                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'fuero', 'mode', 'lastPreview', 'messageCount', 'updatedAt']);
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'fuero', 'mode', 'lastPreview', 'messageCount', 'caseId', 'updatedAt']);
 
         allow delete: if isOwner(userId) && isValidId(conversationId);
 
@@ -151,7 +246,7 @@ service cloud.firestore {
         allow create: if isOwner(userId) &&
                          isValidId(documentId) &&
                          incoming().keys().hasAll(['userId', 'title', 'fuero', 'sourceType', 'chunkCount', 'charCount', 'summary', 'createdAt', 'updatedAt']) &&
-                         incoming().keys().hasOnly(['userId', 'title', 'fuero', 'sourceType', 'chunkCount', 'charCount', 'summary', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'fuero', 'sourceType', 'chunkCount', 'charCount', 'summary', 'caseId', 'confidentiality', 'createdAt', 'updatedAt']) &&
                          isValidCustomDocument(incoming(), userId);
 
         allow update: if isOwner(userId) &&
@@ -159,9 +254,127 @@ service cloud.firestore {
                          incoming().userId == existing().userId &&
                          incoming().createdAt == existing().createdAt &&
                          isValidCustomDocument(incoming(), userId) &&
-                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'fuero', 'sourceType', 'chunkCount', 'charCount', 'summary', 'updatedAt']);
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'fuero', 'sourceType', 'chunkCount', 'charCount', 'summary', 'caseId', 'confidentiality', 'updatedAt']);
 
         allow delete: if isOwner(userId) && isValidId(documentId);
+      }
+
+      match /cases/{caseId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(caseId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(caseId) &&
+                         incoming().keys().hasAll(['userId', 'caratula', 'clientName', 'counterparty', 'court', 'caseNumber', 'fuero', 'status', 'confidentiality', 'factsSummary', 'claims', 'defenses', 'evidenceNotes', 'conflictCheckNote', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'caratula', 'clientName', 'counterparty', 'court', 'caseNumber', 'fuero', 'status', 'confidentiality', 'factsSummary', 'claims', 'defenses', 'evidenceNotes', 'conflictCheckNote', 'createdAt', 'updatedAt']) &&
+                         isValidLegalCase(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(caseId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidLegalCase(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['caratula', 'clientName', 'counterparty', 'court', 'caseNumber', 'fuero', 'status', 'confidentiality', 'factsSummary', 'claims', 'defenses', 'evidenceNotes', 'conflictCheckNote', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(caseId);
+
+        match /actions/{actionId} {
+          allow list: if isOwner(userId) && isValidId(caseId);
+          allow get: if isOwner(userId) && isValidId(caseId) && isValidId(actionId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(caseId) &&
+                           isValidId(actionId) &&
+                           exists(/databases/$(database)/documents/users/$(userId)/cases/$(caseId)) &&
+                           incoming().keys().hasAll(['userId', 'caseId', 'actionType', 'title', 'notes', 'actionDateLabel', 'createdAt', 'updatedAt']) &&
+                           incoming().keys().hasOnly(['userId', 'caseId', 'actionType', 'title', 'notes', 'actionDateLabel', 'createdAt', 'updatedAt']) &&
+                           isValidCaseAction(incoming(), userId, caseId);
+
+          allow update: if isOwner(userId) &&
+                           isValidId(caseId) &&
+                           isValidId(actionId) &&
+                           incoming().userId == existing().userId &&
+                           incoming().caseId == existing().caseId &&
+                           incoming().createdAt == existing().createdAt &&
+                           isValidCaseAction(incoming(), userId, caseId) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['actionType', 'title', 'notes', 'actionDateLabel', 'updatedAt']);
+
+          allow delete: if isOwner(userId) && isValidId(caseId) && isValidId(actionId);
+        }
+      }
+
+      match /legalDrafts/{draftId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(draftId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(draftId) &&
+                         incoming().keys().hasAll(['userId', 'templateKey', 'title', 'fuero', 'content', 'status', 'version', 'sourcesSummary', 'reviewNotes', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'caseId', 'templateKey', 'title', 'fuero', 'content', 'status', 'version', 'sourcesSummary', 'reviewNotes', 'createdAt', 'updatedAt']) &&
+                         isValidLegalDraft(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(draftId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidLegalDraft(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['caseId', 'templateKey', 'title', 'fuero', 'content', 'status', 'version', 'sourcesSummary', 'reviewNotes', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(draftId);
+      }
+
+      match /legalTasks/{taskId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(taskId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(taskId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'taskType', 'ruleName', 'baseDateEpochMs', 'dueDateEpochMs', 'businessDays', 'urgency', 'completed', 'notes', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'caseId', 'title', 'taskType', 'ruleName', 'baseDateEpochMs', 'dueDateEpochMs', 'businessDays', 'urgency', 'completed', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidLegalTask(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(taskId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidLegalTask(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['caseId', 'title', 'taskType', 'ruleName', 'baseDateEpochMs', 'dueDateEpochMs', 'businessDays', 'urgency', 'completed', 'notes', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      match /auditLogs/{logId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(logId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         incoming().keys().hasAll(['userId', 'actionType', 'summary', 'details', 'sourceRefs', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'actionType', 'summary', 'details', 'sourceRefs', 'targetId', 'createdAt', 'updatedAt']) &&
+                         isValidAuditLog(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+
+      match /clientLeads/{leadId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(leadId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(leadId) &&
+                         incoming().keys().hasAll(['userId', 'clientName', 'contactInfo', 'legalArea', 'description', 'urgency', 'aiSummary', 'aiGuidance', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'clientName', 'contactInfo', 'legalArea', 'description', 'urgency', 'aiSummary', 'aiGuidance', 'status', 'linkedCaseId', 'createdAt', 'updatedAt']) &&
+                         isValidClientLead(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(leadId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidClientLead(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['clientName', 'contactInfo', 'legalArea', 'description', 'urgency', 'aiSummary', 'aiGuidance', 'status', 'linkedCaseId', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(leadId);
       }
     }
   }

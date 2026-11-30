@@ -10,6 +10,7 @@
     <string name="nav_chat">Chat IA</string>
     <string name="nav_lexiapy">LexIAPY</string>
     <string name="nav_vector">Buscador</string>
+    <string name="nav_cases">Despacho</string>
     <string name="nav_sources">Portales</string>
 
     <string name="lexiapy_chat_title">LexIAPY · Consulta Directa</string>
@@ -52,4 +53,10 @@
     <string name="vector_paste_doc">Pegar texto o estructura</string>
 
     <string name="sources_header">Portales Jurídicos Oficiales del Paraguay</string>
+
+    <string name="fastapi_base_url" translatable="false"></string>
+    <string name="chat_stop_generation">Detener generación</string>
+    <string name="chat_configure_backend">Configurar backend FastAPI</string>
+    <string name="chat_rename_conversation">Renombrar consulta</string>
+    <string name="chat_delete_conversation">Eliminar consulta</string>
 </resources>

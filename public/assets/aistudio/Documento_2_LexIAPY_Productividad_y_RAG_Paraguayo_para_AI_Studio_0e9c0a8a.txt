@@ -1,0 +1,264 @@
+DOCUMENTO 2
+LEXIAPY - FUNCIONES DE PRODUCTIVIDAD E INVESTIGACIÓN CON RAG PARAGUAYO
+Formato de texto para Google AI Studio (TXT)
+
+NOTA DE CONVERSIÓN
+Este archivo conserva por separado el contenido del segundo documento fuente. Se reorganizaron los saltos de línea y las tablas para facilitar su lectura por un modelo de IA. No se incorporaron normas, hechos ni conclusiones jurídicas nuevas.
+
+============================================================
+1. SOLICITUD ORIGINAL Y FUENTES INDICADAS
+============================================================
+
+1° Diseña las funciones de productividad.
+
+2° Resuelve cómo estructurar la investigación con RAG y leyes paraguayas. El documento propone utilizar estas fuentes:
+
+- BACN - Leyes Paraguayas: https://www.bacn.gov.py/leyes-paraguayas
+- Poder Judicial: https://www.pj.gov.py/
+- CSJ - Gestión: https://www.csj.gov.py/gestion/
+- CSJ - Portal: https://www.csj.gov.py/portal
+- Ingresos Judiciales: https://apps.csj.gov.py/ingresos-judiciales
+- CSJ - Jurisprudencia: https://www.csj.gov.py/jurisprudencia/
+- CSJ - Legislación: https://www.csj.gov.py/legislacion/
+
+La propuesta consiste en diseñar LexIAPY como un Copilot Jurídico modular: primero hace al abogado más productivo; después convierte la investigación en un sistema RAG sobre fuentes oficiales paraguayas, con citas verificables y trazabilidad total.
+
+============================================================
+2. FUNCIONES DE PRODUCTIVIDAD
+============================================================
+
+La productividad debe ser el primer módulo porque genera uso diario inmediato: el abogado carga un documento, hace una pregunta y recibe un entregable revisable.
+
+2.1. Núcleo del chat
+
+Chat contextual
+Qué hace: conversa dentro de un expediente, cliente, contrato o materia.
+Ejemplo de comando: “Resume este contrato y marca los riesgos”.
+
+Carga documental
+Qué hace: ingesta de PDF, Word, imágenes, correos, audios y enlaces.
+Ejemplo de comando: “Analiza estos tres PDFs”.
+
+Memoria de caso
+Qué hace: conserva hechos, partes, fechas, documentos y decisiones del expediente.
+Ejemplo de comando: “¿Qué pruebas faltan para la demanda?”.
+
+Borradores
+Qué hace: genera contratos, demandas, poderes, cartas, escritos y emails.
+Ejemplo de comando: “Prepará una intimación de pago”.
+
+Revisión jurídica
+Qué hace: detecta cláusulas, riesgos, vacíos, obligaciones y plazos.
+Ejemplo de comando: “¿Qué cláusulas son abusivas?”.
+
+Comparación
+Qué hace: compara versiones, contratos, normas o fallos.
+Ejemplo de comando: “Compará la versión 1 y 2 del contrato”.
+
+Tareas
+Qué hace: crea tareas, responsables y recordatorios desde el chat.
+Ejemplo de comando: “Recordame presentar la contestación el 10”.
+
+Exportación
+Qué hace: descarga en Word, PDF, email o formato de plantilla.
+Ejemplo de comando: “Exportá el borrador en Word”.
+
+Trazabilidad
+Qué hace: guarda fuentes, versiones, ediciones y aprobaciones.
+Ejemplo de comando: “Mostrame qué fuentes usaste”.
+
+2.2. Flujo de trabajo diario
+
+El abogado debe poder realizar estos flujos sin salir del chat:
+
+1) Cargar un expediente: LexIAPY extrae partes, fechas, pretensiones, pruebas, resoluciones y próximos pasos.
+2) Hacer una pregunta jurídica: recibe una respuesta con fundamentos, fuentes y nivel de certeza.
+3) Generar un borrador: demanda, contestación, contrato, poder, email o minuta.
+4) Revisar y corregir: el abogado edita; el sistema registra la versión final aprobada.
+5) Programar acciones: vencimientos, audiencias, tareas y alertas.
+6) Guardar conocimiento: la respuesta, la plantilla y las fuentes quedan asociadas al expediente.
+
+2.3. Funciones priorizadas
+
+- Resumen inteligente: resumen ejecutivo, cronología, partes, hechos relevantes, pretensiones, defensas, pruebas y riesgos.
+- Extracción estructurada: convierte documentos desordenados en campos útiles: partes, montos, fechas, cláusulas, obligaciones, jurisdicción y vencimientos.
+- Redacción asistida: crea borradores a partir de plantillas del estudio, datos del caso y normas recuperadas.
+- Revisión de contratos: identifica indemnizaciones, penalidades, garantías, confidencialidad, resolución, jurisdicción, fuerza mayor y cláusulas de responsabilidad.
+- Comparador documental: muestra cambios entre versiones y explica su impacto jurídico.
+- Preparación de audiencias: genera resumen del caso, preguntas para testigos, puntos a probar, documentos clave y riesgos.
+- Emails profesionales: redacta comunicaciones con clientes, contrapartes, juzgados y organismos públicos.
+- Biblioteca del estudio: guarda precedentes internos, modelos, cláusulas aprobadas y criterios de la firma.
+- Asistente de dictado: convierte notas de voz en minutas, cronologías y borradores.
+- Control de calidad: detecta fechas inconsistentes, referencias incompletas, partes no identificadas y afirmaciones sin fuente.
+
+Regla de producto: todo lo que genere IA debe presentarse como borrador preliminar, con botones de “Aceptar”, “Editar”, “Solicitar fuentes” y “Marcar como revisado”.
+
+============================================================
+3. INVESTIGACIÓN CON RAG PARAGUAYO
+============================================================
+
+La investigación debe basarse en un RAG jurídico sobre fuentes oficiales, no en la memoria general del modelo. El objetivo es que cada respuesta tenga norma, artículo, enlace, extracto y fecha de consulta.
+
+3.1. Fuentes prioritarias
+
+BACN - Leyes Paraguayas
+Rol en LexIAPY: base normativa oficial.
+Uso: leyes, decretos, modificatorias, derogaciones y texto vigente. Referencia [1].
+
+CSJ - Base Legislativa
+Rol en LexIAPY: base normativa complementaria.
+Uso: legislación de la República, resultado de un convenio entre la CSJ y la Presidencia, con acceso oficial, gratuito y orientado a seguridad jurídica. Referencia [2].
+
+CSJ - Jurisprudencia
+Rol en LexIAPY: precedentes y criterios judiciales.
+Uso: fallos, sentencias, resoluciones y jurisprudencia relacionada. Referencias [3], [4] y [5].
+
+Poder Judicial
+Rol en LexIAPY: contexto procesal e institucional.
+Uso: noticias, acordadas, circulares, servicios y comunicaciones oficiales. Referencia [3].
+
+Ingresos Judiciales
+Rol en LexIAPY: consulta y seguimiento de causas.
+Uso: identificación de expedientes, partes y actuaciones cuando esté disponible. Referencia [3].
+
+Documentos internos
+Rol en LexIAPY: conocimiento propio del estudio.
+Uso: contratos, dictámenes, plantillas, precedentes y expedientes confidenciales.
+
+El documento señala que la Base de Jurisprudencia de la CSJ contiene resoluciones de las Salas desde 1995, sistematizadas e indizadas, con búsquedas simple y avanzada, además de normativa y jurisprudencia relacionadas. También señala que la Base Legislativa de la CSJ ofrece acceso oficial y gratuito a información jurídica, con el objetivo de fortalecer la seguridad jurídica y el acceso a la justicia. Referencias [2], [4] y [5].
+
+3.2. Arquitectura RAG
+
+Capa 1: Ingesta
+Crear un pipeline que ingiera, normalice y versionalice las fuentes.
+- Rastreo programado: BACN, CSJ, Poder Judicial y Gaceta Oficial.
+- Detección de cambios: nueva ley, modificación, derogación, reglamentación o nueva sentencia.
+- Extracción de texto: OCR para PDF escaneados y procesamiento de documentos oficiales.
+- Segmentación inteligente: dividir por ley, capítulo, artículo, considerandos, parte resolutiva y fundamento.
+- Metadatos obligatorios: número, título, fecha, órgano, materia, estado, vigencia, fuente, URL, hash del documento y fecha de indexación.
+- Control de calidad: detectar duplicados, documentos incompletos, PDFs ilegibles y enlaces rotos.
+
+Capa 2: Indexación
+Usar búsqueda híbrida, no solo embeddings.
+- Búsqueda semántica: entiende conceptos como “despido injustificado”, “incumplimiento contractual” o “responsabilidad civil”.
+- Búsqueda léxica: encuentra números de ley, artículos, expedientes, fechas, palabras exactas y nombres de partes.
+- Filtros estructurados: materia, jurisdicción, fecha, órgano, tipo de norma, estado de vigencia y tipo de documento.
+- Ranking jurídico: prioriza fuente oficial, vigencia, jerarquía normativa, fecha, relevancia y coincidencia factual.
+- Chunking jurídico: no cortar artículos o considerandos a mitad; conservar el contexto de la disposición y su encabezado.
+
+Capa 3: Recuperación
+Antes de generar, el sistema debe recuperar evidencia.
+1) El usuario formula la pregunta.
+2) LexIAPY clasifica la intención: investigación, redacción, análisis contractual, gestión de expediente o cálculo de plazo.
+3) Extrae entidades: materia, hecho, partes, norma, fecha, jurisdicción y tipo de documento.
+4) Busca en fuentes oficiales y documentos internos.
+5) Aplica filtros de vigencia, jurisdicción y confidencialidad.
+6) Selecciona los fragmentos más relevantes.
+7) Genera la respuesta solo con esos fragmentos.
+8) Verifica cada cita antes de mostrarla.
+
+Capa 4: Generación controlada
+El modelo no debe “saber derecho” por sí mismo; debe razonar sobre evidencia recuperada.
+
+Prompt base recomendado:
+“Actúa como asistente jurídico para abogados en Paraguay. Responde únicamente con base en los fragmentos recuperados. Cita cada afirmación relevante con fuente, artículo, fecha y enlace. Si la información es insuficiente, decláralo. Distingue norma vigente, modificada, derogada y jurisprudencia vinculante o persuasiva. No inventes artículos, fallos, doctrina ni hechos. Presenta la respuesta como análisis preliminar sujeto a revisión letrada.”
+
+Capa 5: Verificación
+Cada respuesta debe pasar por un control automático:
+- ¿Existe la fuente citada?
+- ¿El artículo citado contiene la afirmación?
+- ¿La norma está vigente?
+- ¿La sentencia fue revocada, aclarada o superada?
+- ¿La cita corresponde a la jurisdicción y materia correctas?
+- ¿Hay afirmaciones sin respaldo?
+- ¿El usuario recibió enlaces y extractos?
+
+El documento advierte que las investigaciones sobre herramientas legales de IA muestran que las afirmaciones de fiabilidad pueden ser excesivas y que la verificación humana de citas y precedentes sigue siendo indispensable. Referencias [6], [7] y [8].
+
+============================================================
+4. ESTRUCTURA DE DATOS
+============================================================
+
+Crear las siguientes colecciones mínimas:
+
+Colección: normas
+Campos clave: número, título, tipo, fecha, órgano, estado, texto, artículos, URL, hash, vigencia.
+
+Colección: articulos
+Campos clave: norma_id, número, texto, capítulo, versión, vigencia.
+
+Colección: sentencias
+Campos clave: carátula, número, órgano, sala, fecha, materia, resultado, ratio, URL, estado.
+
+Colección: doctrina
+Campos clave: autor, título, fecha, editorial, resumen, URL, permisos.
+
+Colección: expedientes
+Campos clave: cliente, carátula, juzgado, materia, estado, partes, actuaciones.
+
+Colección: documentos
+Campos clave: expediente_id, tipo, fecha, autor, texto, OCR, hash, confidencialidad.
+
+Colección: consultas
+Campos clave: usuario, pregunta, fuentes, respuesta, versión, aprobación, fecha.
+
+Colección: plazos
+Campos clave: expediente_id, tipo, fecha_base, vencimiento, responsable, estado.
+
+============================================================
+5. RESPUESTA IDEAL
+============================================================
+
+Una consulta como “¿Qué requisitos tiene una acción de cobro de pesos en Paraguay?” debe devolver:
+
+- Conclusión preliminar: breve y condicionada.
+- Hechos necesarios: contrato, factura, mora, intimación, prueba documental y domicilio.
+- Normas aplicables: artículos pertinentes, con texto y enlace.
+- Jurisprudencia: fallos relevantes de la CSJ, con carátula, fecha y ratio.
+- Riesgos: falta de prueba, prescripción, incompetencia, excepciones previsibles.
+- Próximos pasos: documentos a reunir, intimación, demanda o negociación.
+- Borrador: minuta de demanda o carta de intimación.
+- Trazabilidad: fuentes, fecha, usuario y versión.
+
+============================================================
+6. REGLAS DE VIGENCIA
+============================================================
+
+La vigencia no debe ser una etiqueta estática. Debe ser un grafo normativo:
+- Una ley puede tener versión original, modificatorias, derogaciones y reglamentaciones.
+- Un decreto puede reglamentar una ley y ser modificado posteriormente.
+- Una sentencia puede ser recurrida, confirmada, revocada o aclarada.
+- Una consulta debe mostrar la versión vigente, pero permitir consultar el historial normativo.
+- Si no hay certeza de vigencia, LexIAPY debe marcar: “requiere verificación manual”.
+
+============================================================
+7. MVP DE INVESTIGACIÓN
+============================================================
+
+Lanzar primero con este alcance:
+
+1) Indexar BACN y Base Legislativa de la CSJ.
+2) Indexar jurisprudencia de la CSJ.
+3) Crear búsqueda híbrida por texto, artículo, número, fecha y materia.
+4) Responder con citas, enlaces y extractos.
+5) Marcar estado de vigencia y alertas de verificación.
+6) Permitir carga de documentos internos con permisos por estudio.
+7) Guardar cada consulta con sus fuentes.
+8) Incluir botón de “Verificar fuente” y “Reportar cita incorrecta”.
+
+No intentar indexar toda la doctrina ni todos los fallos del país en la primera versión. Comenzar con un núcleo confiable: leyes, decretos, jurisprudencia de la CSJ y documentos internos del estudio. Ese núcleo permite crear un producto jurídico útil, verificable y comercialmente diferenciado.
+
+============================================================
+8. REFERENCIAS Y ENLACES DEL DOCUMENTO ORIGINAL
+============================================================
+
+[1] https://www.bacn.gov.py/leyes-paraguayas
+[2] https://www.csj.gov.py/legislacion/
+[3] https://www.pj.gov.py/
+[4] https://www.pj.gov.py/notas/23994-disponible-base-de-datos-de-jurisprudencia-en-sitio-web-del-poder-judicial
+[5] https://www.pj.gov.py/contenido/2753-base-de-jurisprudencia-de-la-corte-suprema-de-justicia/2753
+[6] https://arxiv.org/abs/2405.20362
+[7] https://reglab.stanford.edu/publications/hallucination-free-assessing-the-reliability-of-leading-ai-legal-research-tools/
+[8] https://www.thomsonreuters.com/en-us/posts/wp-content/uploads/sites/20/2026/01/Hallucinations-Report-2026_FINAL.pdf
+
+FIN DEL DOCUMENTO 2

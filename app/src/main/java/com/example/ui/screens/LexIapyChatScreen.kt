@@ -29,9 +29,17 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -56,6 +64,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -69,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.catalog.ParaguayLegalCatalog
+import com.example.data.remote.ConversationRecord
 import com.example.ui.LexIapyChatMessage
 import com.example.ui.ParaguayanLawChatUiState
 import com.example.ui.components.FueroPillRow
@@ -89,10 +99,20 @@ fun LexIapyChatScreen(
     onRetry: () -> Unit,
     onClearConversation: () -> Unit,
     onFeedback: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    backendBaseUrl: String = "",
+    conversations: List<ConversationRecord> = emptyList(),
+    activeConversationId: String? = null,
+    onSelectConversation: (ConversationRecord) -> Unit = {},
+    onRenameConversation: (String, String) -> Unit = { _, _ -> },
+    onDeleteConversation: (String) -> Unit = {},
+    onCancelQuery: () -> Unit = {},
+    onOpenBackendConfig: (() -> Unit)? = null
 ) {
     val extra = MaterialTheme.lexiaColors
     var inputText by rememberSaveable { mutableStateOf("") }
+    var showHistoryDialog by rememberSaveable { mutableStateOf(false) }
+    var renameTarget by remember { mutableStateOf<ConversationRecord?>(null) }
     val listState = rememberLazyListState()
     val clipboard = LocalClipboardManager.current
 
@@ -154,43 +174,81 @@ fun LexIapyChatScreen(
                 title = stringResource(R.string.lexiapy_chat_title),
                 subtitle = if (isWide) stringResource(R.string.lexiapy_chat_subtitle) else "",
                 compactTitle = !isWide,
-                trailing = if (messages.isNotEmpty()) {
-                    {
-                        Surface(
-                            color = extra.paper,
-                            shape = CircleShape,
-                            border = BorderStroke(1.dp, extra.line),
-                            modifier = Modifier
-                                .heightIn(min = 38.dp)
-                                .clip(CircleShape)
-                                .clickable(enabled = !isBusy, role = Role.Button, onClick = onClearConversation)
-                                .testTag("lexiapy_clear_button")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                trailing = {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (conversations.isNotEmpty()) {
+                            Surface(
+                                color = extra.paper,
+                                shape = CircleShape,
+                                border = BorderStroke(1.dp, extra.line),
+                                modifier = Modifier
+                                    .heightIn(min = 38.dp)
+                                    .clip(CircleShape)
+                                    .clickable(role = Role.Button) { showHistoryDialog = true }
+                                    .testTag("lexiapy_history_button")
                             ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.DeleteSweep,
-                                    contentDescription = null,
-                                    tint = extra.text,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Text(
-                                    text = stringResource(R.string.lexiapy_clear_chat),
-                                    style = TextStyle(
-                                        fontFamily = SourceSans3FontFamily,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 13.sp
-                                    ),
-                                    color = extra.text
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.History,
+                                        contentDescription = null,
+                                        tint = extra.bronze,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Text(
+                                        text = "${conversations.size}",
+                                        style = TextStyle(
+                                            fontFamily = SourceSans3FontFamily,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 13.sp
+                                        ),
+                                        color = extra.text
+                                    )
+                                }
+                            }
+                        }
+
+                        if (messages.isNotEmpty()) {
+                            Surface(
+                                color = extra.paper,
+                                shape = CircleShape,
+                                border = BorderStroke(1.dp, extra.line),
+                                modifier = Modifier
+                                    .heightIn(min = 38.dp)
+                                    .clip(CircleShape)
+                                    .clickable(enabled = !isBusy, role = Role.Button, onClick = onClearConversation)
+                                    .testTag("lexiapy_clear_button")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.DeleteSweep,
+                                        contentDescription = null,
+                                        tint = extra.text,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.lexiapy_clear_chat),
+                                        style = TextStyle(
+                                            fontFamily = SourceSans3FontFamily,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 13.sp
+                                        ),
+                                        color = extra.text
+                                    )
+                                }
                             }
                         }
                     }
-                } else {
-                    null
                 }
             )
 
@@ -221,6 +279,8 @@ fun LexIapyChatScreen(
                         if (uiState is ParaguayanLawChatUiState.Idle && messages.isEmpty()) {
                             LexIapyEmptyState(
                                 selectedFuero = selectedFuero,
+                                backendConfigured = backendBaseUrl.isNotBlank(),
+                                onOpenBackendConfig = onOpenBackendConfig,
                                 onPickStarter = { starter ->
                                     inputText = starter
                                 }
@@ -280,32 +340,44 @@ fun LexIapyChatScreen(
                                                     .fillMaxWidth()
                                                     .testTag("lexiapy_error_card")
                                             ) {
-                                                Row(
+                                                Column(
                                                     modifier = Modifier.padding(14.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.SpaceBetween
+                                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                                 ) {
                                                     Text(
                                                         text = uiState.errorMessage,
                                                         color = extra.errorText,
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        modifier = Modifier.weight(1f)
+                                                        style = MaterialTheme.typography.bodySmall
                                                     )
-                                                    TextButton(
-                                                        onClick = onRetry,
-                                                        modifier = Modifier.testTag("lexiapy_retry_button")
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.End,
+                                                        verticalAlignment = Alignment.CenterVertically
                                                     ) {
-                                                        Icon(
-                                                            imageVector = Icons.Outlined.Refresh,
-                                                            contentDescription = null,
-                                                            modifier = Modifier.size(16.dp),
-                                                            tint = extra.errorText
-                                                        )
-                                                        Spacer(modifier = Modifier.width(4.dp))
-                                                        Text(
-                                                            text = stringResource(R.string.lexiapy_retry),
-                                                            color = extra.errorText
-                                                        )
+                                                        if (uiState.isConfigError && onOpenBackendConfig != null) {
+                                                            TextButton(
+                                                                onClick = onOpenBackendConfig,
+                                                                modifier = Modifier.testTag("lexiapy_configure_backend_button")
+                                                            ) {
+                                                                Text("Configurar FastAPI", color = extra.bronze)
+                                                            }
+                                                        }
+                                                        TextButton(
+                                                            onClick = onRetry,
+                                                            modifier = Modifier.testTag("lexiapy_retry_button")
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = Icons.Outlined.Refresh,
+                                                                contentDescription = null,
+                                                                modifier = Modifier.size(16.dp),
+                                                                tint = extra.errorText
+                                                            )
+                                                            Spacer(modifier = Modifier.width(4.dp))
+                                                            Text(
+                                                                text = stringResource(R.string.lexiapy_retry),
+                                                                color = extra.errorText
+                                                            )
+                                                        }
                                                     }
                                                 }
                                             }
@@ -364,11 +436,13 @@ fun LexIapyChatScreen(
                             )
 
                             FilledIconButton(
-                                onClick = sendCurrentInput,
-                                enabled = inputText.isNotBlank() && !isBusy,
+                                onClick = {
+                                    if (isBusy) onCancelQuery() else sendCurrentInput()
+                                },
+                                enabled = isBusy || inputText.isNotBlank(),
                                 colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = extra.bronze,
-                                    contentColor = extra.onBronze,
+                                    containerColor = if (isBusy) extra.errorText else extra.bronze,
+                                    contentColor = if (isBusy) Color.White else extra.onBronze,
                                     disabledContainerColor = extra.bronze.copy(alpha = 0.40f),
                                     disabledContentColor = extra.onBronze.copy(alpha = 0.70f)
                                 ),
@@ -378,10 +452,10 @@ fun LexIapyChatScreen(
                                     .testTag("lexiapy_chat_send_button")
                             ) {
                                 if (isBusy) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(20.dp),
-                                        color = extra.onBronze,
-                                        strokeWidth = 2.dp
+                                    Icon(
+                                        imageVector = Icons.Rounded.Stop,
+                                        contentDescription = stringResource(R.string.chat_stop_generation),
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 } else {
                                     Icon(
@@ -397,11 +471,132 @@ fun LexIapyChatScreen(
             }
         }
     }
+
+    if (showHistoryDialog) {
+        AlertDialog(
+            onDismissRequest = { showHistoryDialog = false },
+            containerColor = extra.paper,
+            titleContentColor = extra.text,
+            textContentColor = extra.text,
+            title = { Text("Historial sincronizado (${conversations.size})") },
+            text = {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(conversations, key = { it.id }) { conv ->
+                        val isCurrent = conv.id == activeConversationId
+                        Surface(
+                            color = if (isCurrent) extra.successBg else extra.ivory,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, extra.line),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    onSelectConversation(conv)
+                                    showHistoryDialog = false
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = conv.title.ifBlank { "Consulta jurídica" },
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = extra.text,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${conv.fuero} · ${conv.messageCount} mensajes",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = extra.muted
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { renameTarget = conv },
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Edit,
+                                        contentDescription = stringResource(R.string.chat_rename_conversation),
+                                        tint = extra.muted,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { onDeleteConversation(conv.id) },
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.DeleteOutline,
+                                        contentDescription = stringResource(R.string.chat_delete_conversation),
+                                        tint = extra.errorText,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showHistoryDialog = false }) {
+                    Text("Cerrar", color = extra.bronze)
+                }
+            }
+        )
+    }
+
+    renameTarget?.let { target ->
+        var newTitle by remember(target.id) { mutableStateOf(target.title) }
+        AlertDialog(
+            onDismissRequest = { renameTarget = null },
+            containerColor = extra.paper,
+            titleContentColor = extra.text,
+            textContentColor = extra.text,
+            title = { Text(stringResource(R.string.chat_rename_conversation)) },
+            text = {
+                OutlinedTextField(
+                    value = newTitle,
+                    onValueChange = { newTitle = it },
+                    label = { Text("Título de la consulta") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onRenameConversation(target.id, newTitle)
+                        renameTarget = null
+                    },
+                    enabled = newTitle.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = extra.bronze, contentColor = extra.onBronze)
+                ) {
+                    Text("Guardar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { renameTarget = null }) {
+                    Text("Cancelar", color = extra.muted)
+                }
+            }
+        )
+    }
 }
 
 @Composable
 private fun LexIapyEmptyState(
     selectedFuero: String,
+    backendConfigured: Boolean,
+    onOpenBackendConfig: (() -> Unit)?,
     onPickStarter: (String) -> Unit
 ) {
     val extra = MaterialTheme.lexiaColors
@@ -419,20 +614,57 @@ private fun LexIapyEmptyState(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Surface(
-                    color = extra.successBg,
-                    shape = CircleShape
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Fuero: $selectedFuero · Gemini AI",
-                        style = TextStyle(
-                            fontFamily = SourceSans3FontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp
-                        ),
-                        color = extra.successText,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                    )
+                    Surface(
+                        color = extra.successBg,
+                        shape = CircleShape
+                    ) {
+                        Text(
+                            text = "Fuero: $selectedFuero · FastAPI + Gemini",
+                            style = TextStyle(
+                                fontFamily = SourceSans3FontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp
+                            ),
+                            color = extra.successText,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                        )
+                    }
+                    if (!backendConfigured && onOpenBackendConfig != null) {
+                        Surface(
+                            color = extra.warningBg,
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable(role = Role.Button, onClick = onOpenBackendConfig)
+                                .testTag("lexiapy_empty_configure_backend")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.CloudQueue,
+                                    contentDescription = null,
+                                    tint = extra.warningText,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = "Configurar FastAPI",
+                                    style = TextStyle(
+                                        fontFamily = SourceSans3FontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp
+                                    ),
+                                    color = extra.warningText
+                                )
+                            }
+                        }
+                    }
                 }
 
                 Text(
@@ -446,7 +678,7 @@ private fun LexIapyEmptyState(
                     modifier = Modifier.padding(top = 4.dp)
                 )
                 Text(
-                    text = "Conectado a Gemini (Firebase AI) con respaldo en normativa del Paraguay.",
+                    text = "Conectado al backend FastAPI (Gemini + PostgreSQL/pgvector) con respaldo oficial del Paraguay.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = extra.muted
                 )

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BookmarkAdded
 import androidx.compose.material.icons.outlined.BookmarkRemove
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.NoteAdd
@@ -98,7 +99,9 @@ fun VectorSearchScreen(
     onAskInChat: (String) -> Unit,
     onSaveCitation: (title: String, fuero: String, sourceName: String, sourceUrl: String, excerpt: String) -> Unit,
     onDeleteCitation: (String) -> Unit,
-    onFeedback: (String) -> Unit
+    onFeedback: (String) -> Unit,
+    onSearchWithFilters: ((query: String, fuero: String, onlyCustom: Boolean, aiExpansion: Boolean, vigencia: String, sourceCategory: String) -> Unit)? = null,
+    onDeleteCustomDocument: (documentId: String, title: String) -> Unit = { _, _ -> }
 ) {
     val extra = MaterialTheme.lexiaColors
     var selectedSubTab by rememberSaveable { mutableIntStateOf(0) }
@@ -257,6 +260,53 @@ fun VectorSearchScreen(
                     }
                 }
 
+                // Tira adicional de Control de Vigencia y Fuentes Oficiales
+                if (onSearchWithFilters != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ParaguayLegalCatalog.sourceCategories.forEach { srcCat ->
+                            IndexFilterPill(
+                                label = if (srcCat == "Todas") "Fuente: Todas" else srcCat,
+                                selected = searchState.sourceCategoryFilter == srcCat,
+                                icon = null,
+                                onClick = {
+                                    onSearchWithFilters.invoke(
+                                        searchInput,
+                                        searchState.fueroFilter,
+                                        searchState.onlyCustom,
+                                        searchState.aiExpansionEnabled,
+                                        searchState.vigenciaFilter,
+                                        srcCat
+                                    )
+                                }
+                            )
+                        }
+                        listOf("Todas", "VIGENTE", "MODIFICADA", "REGLAMENTADA").forEach { vig ->
+                            IndexFilterPill(
+                                label = if (vig == "Todas") "Vigencia: Todas" else vig,
+                                selected = searchState.vigenciaFilter == vig,
+                                icon = null,
+                                onClick = {
+                                    onSearchWithFilters.invoke(
+                                        searchInput,
+                                        searchState.fueroFilter,
+                                        searchState.onlyCustom,
+                                        searchState.aiExpansionEnabled,
+                                        vig,
+                                        searchState.sourceCategoryFilter
+                                    )
+                                },
+                                modifier = Modifier.testTag("vector_vigencia_filter_$vig")
+                            )
+                        }
+                    }
+                }
+
                 // Botones de carga documental fieles al estilo pill del HTML
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -393,6 +443,11 @@ fun VectorSearchScreen(
                                         match.chunk.sourceUrl,
                                         match.chunk.content
                                     )
+                                },
+                                onDeleteCustom = if (match.chunk.customDoc) {
+                                    { onDeleteCustomDocument(match.chunk.documentId, match.chunk.documentTitle) }
+                                } else {
+                                    null
                                 }
                             )
                         }
@@ -511,11 +566,17 @@ private fun VectorMatchCard(
     match: VectorSearchMatch,
     isFeatured: Boolean,
     onAskInChat: () -> Unit,
-    onSaveCitation: () -> Unit
+    onSaveCitation: () -> Unit,
+    onDeleteCustom: (() -> Unit)? = null
 ) {
     val extra = MaterialTheme.lexiaColors
     val chunk = match.chunk
     val pct = (match.score * 100).roundToInt().coerceIn(1, 100)
+    val (vigBg, vigText) = when (chunk.vigenciaStatus) {
+        "VIGENTE" -> extra.successBg to extra.successText
+        "MODIFICADA", "REGLAMENTADA" -> extra.warningBg to extra.warningText
+        else -> extra.errorBg to extra.errorText
+    }
 
     Card(
         colors = CardDefaults.cardColors(containerColor = extra.paper),
@@ -544,30 +605,48 @@ private fun VectorMatchCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = chunk.fuero.uppercase(),
+                        text = buildString {
+                            append(chunk.fuero.uppercase())
+                            if (chunk.normNumber.isNotBlank()) append(" · ${chunk.normNumber}")
+                        },
                         style = TextStyle(
                             fontFamily = SourceSans3FontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.sp,
-                            letterSpacing = 1.3.sp
+                            letterSpacing = 1.2.sp
                         ),
-                        color = extra.bronze
+                        color = extra.bronze,
+                        modifier = Modifier.weight(1f)
                     )
 
-                    Surface(
-                        color = extra.successBg,
-                        shape = CircleShape
-                    ) {
-                        Text(
-                            text = if (chunk.customDoc) "Propio · $pct%" else "Relevancia $pct%",
-                            style = TextStyle(
-                                fontFamily = SourceSans3FontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 11.sp
-                            ),
-                            color = extra.successText,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Surface(color = vigBg, shape = CircleShape) {
+                            Text(
+                                text = chunk.vigenciaStatus,
+                                style = TextStyle(
+                                    fontFamily = SourceSans3FontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 10.sp
+                                ),
+                                color = vigText,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                        Surface(
+                            color = extra.successBg,
+                            shape = CircleShape
+                        ) {
+                            Text(
+                                text = if (chunk.customDoc) "Propio · $pct%" else "Rel. $pct%",
+                                style = TextStyle(
+                                    fontFamily = SourceSans3FontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp
+                                ),
+                                color = extra.successText,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                 }
 
@@ -586,6 +665,13 @@ private fun VectorMatchCard(
                     style = MaterialTheme.typography.titleSmall,
                     color = extra.muted
                 )
+                if (chunk.relatedNorms.isNotBlank()) {
+                    Text(
+                        text = "Concordancias / Reformas: ${chunk.relatedNorms}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = extra.bronze
+                    )
+                }
                 Text(
                     text = chunk.content,
                     style = MaterialTheme.typography.bodyMedium,
@@ -599,6 +685,13 @@ private fun VectorMatchCard(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (onDeleteCustom != null) {
+                        TextButton(onClick = onDeleteCustom) {
+                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "Eliminar documento", modifier = Modifier.size(16.dp), tint = extra.errorText)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Eliminar", color = extra.errorText)
+                        }
+                    }
                     TextButton(onClick = onSaveCitation) {
                         Icon(Icons.Outlined.BookmarkAdded, contentDescription = null, modifier = Modifier.size(16.dp), tint = extra.bronze)
                         Spacer(modifier = Modifier.width(4.dp))
